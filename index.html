@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Plan &amp; Training</title>
+<meta name="claude:search" content="Persönliche Handy-App für einen veganen Wochen-Essensplan mit Meal-Prep und ein Trainingstagebuch. Zeigt pro Tag Training, Mahlzeiten mit Portionen, Einkaufsliste und Vorkoch-Plan, speichert Trainingsgewichte und schlägt die nächsten vor, erfasst Gewicht dreimal pro Woche mit Sonntagsauswertung. Ähnlich einer Meal-Prep- und Workout-Log-App.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1d4a37">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Plan">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ruhig, praktisch, motivierend – ein Werkzeug für jeden Tag
+   IDEA: beschriftete Meal-Prep-Box + Trainingskarte am Kühlschrank
+   PICTURE: der Tag als Stapel von Box-Etiketten, Kalorien-Ring oben
+   COLOUR/TYPE: weiß / tiefes Grün #1d4a37, Tomate #e0533c als Akzent; Figtree
+   LAYOUT: App mit Kopfzeile (Datum), Inhalt, untere Tab-Leiste */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1512);--soft:light-dark(#f2f5f2,#16201b);--line:light-dark(#dfe6e1,#25332b);--ink:light-dark(#14201a,#e8efe9);--mute:light-dark(#5b6b62,#9aaba1);--green:light-dark(#1d4a37,#6fc59a);--greenbg:light-dark(#1d4a37,#173b2b);--tom:light-dark(#d9482f,#ff7a5f);--ice:light-dark(#2f6fb3,#7fb6ee);--ok:light-dark(#2b7a4b,#6fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
+h1,h2,h3{line-height:1.15;margin:0;text-wrap:balance}h2{font-size:22px}h3{font-size:17px}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{font-size:16px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 10px;min-height:44px}
+button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--soft);padding:8px 14px;font-weight:600;cursor:pointer}
+button.pri{background:var(--green);color:light-dark(#fff,#0e1512);border-color:transparent}
+:focus-visible{outline:3px solid var(--tom);outline-offset:2px}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px}
+.card{border:1px solid var(--line);border-radius:16px;padding:14px;margin:12px 0;background:var(--bg)}
+.mute{color:var(--mute)}.small{font-size:14px}.tiny{font-size:13px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.sp{flex:1}
+.chip{display:inline-block;font-size:13px;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--soft);border:1px solid var(--line);white-space:nowrap}
+.chip.ice{color:var(--ice)}.chip.tom{color:var(--tom)}.chip.ok{color:var(--ok)}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--greenbg);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 0 18px}
+header .wrap{display:grid;grid-template-columns:44px 1fr 44px;gap:8px;align-items:center}
+header button{background:rgba(255,255,255,.12);border-color:transparent;color:#fff;padding:0;width:44px;font-size:22px}
+.dt{text-align:center}.dt b{display:block;font-size:22px}.dt span{opacity:.85;font-size:14px}
+.ring{display:flex;gap:16px;align-items:center;margin-top:12px}
+.ring svg{width:92px;height:92px;flex:none}
+.ring .k{font-size:28px;font-weight:800;line-height:1}
+</style>
+<header><div class="wrap">
+ <button id="prev" aria-label="Vorheriger Tag">‹</button>
+ <div class="dt"><b id="dTitle">–</b><span id="dSub"></span></div>
+ <button id="next" aria-label="Nächster Tag">›</button>
+</div><div class="wrap" id="ringBox"></div></header>
+
+<style>
+.lab{border:1px solid var(--line);border-left:6px solid var(--green);border-radius:12px;padding:12px;margin:10px 0}
+.lab.fz{border-left-color:var(--ice)}.lab.fr{border-left-color:var(--tom)}
+.lab .t{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline;justify-content:space-between}.lab .t>span{white-space:nowrap}
+.lab h3 a{color:inherit}
+.task{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
+.task:first-child{border-top:0}
+.task input{min-height:24px;width:24px;height:24px;margin-top:2px;flex:none}
+.sets{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr) auto;gap:6px;align-items:center;margin-top:8px}
+.sets input{padding:6px 8px;min-height:40px;text-align:right}
+.ex{border-top:1px solid var(--line);padding:12px 0}.ex:first-child{border-top:0}
+.sug{color:var(--green);font-weight:700}
+.warn{background:light-dark(#fff3ef,#2a1712);border:1px solid light-dark(#f2c6bb,#5a2b20);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:14px}
+.info{background:var(--soft);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:14px}
+table{width:100%;border-collapse:collapse}td,th{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{font-size:13px;color:var(--mute);font-weight:600}
+td.r,th.r{text-align:right}
+.fig{position:relative;height:200px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.plan7{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:6px 10px;align-items:center}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav.tabs button{border:0;background:none;border-radius:0;font-size:12px;font-weight:600;color:var(--mute);padding:8px 2px;min-height:58px;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav.tabs button svg{width:22px;height:22px}
+nav.tabs button[aria-current=page]{color:var(--green)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:10;align-items:flex-end;justify-content:center}
+.modal.on{display:flex}.sheet{background:var(--bg);width:100%;max-width:720px;max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 16px 28px}
+details summary{cursor:pointer;font-weight:600;min-height:32px}
+ol,ul{padding-left:20px;margin:6px 0}li{margin:3px 0}
+</style>
+<main class="wrap" id="view" aria-live="polite"><p class="mute">Lädt …</p></main>
+<div class="modal" id="modal" role="dialog" aria-modal="true"><div class="sheet" id="sheet"></div></div>
+<nav class="tabs" id="tabs">
+ <button data-tab="heute"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Heute</button>
+ <button data-tab="einkauf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 7h14l-1.5 12h-11z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>Einkauf</button>
+ <button data-tab="prep"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 11h16v3a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6z"/><path d="M2 11h20M9 4v3M15 4v3"/></svg>Vorkochen</button>
+ <button data-tab="training"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/></svg>Training</button>
+ <button data-tab="fort"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V5M4 19h16M7 15l4-4 3 3 5-6"/></svg>Fortschritt</button>
+</nav>
+
+<script type="application/json" id="planData">{"start": "2026-12-14", "days": [{"date": "2026-12-14", "bf": "bowl", "lunch": "tempeh", "dinner": "bolo", "frozen": false, "p": {"p1": {"bf": 1.25, "shakes": 1, "L": 1.75, "D": 1.5, "kcal": 2292, "prot": 176}, "p2": {"bf": 1.0, "shakes": 1, "L": 1.0, "D": 1.25, "kcal": 1697, "prot": 136}}}, {"date": "2026-12-15", "bf": "bowl", "lunch": "bolo", "dinner": "tempeh", "frozen": false, "p": {"p1": {"bf": 1.25, "shakes": 1, "L": 1.5, "D": 1.75, "kcal": 2292, "prot": 176}, "p2": {"bf": 1.0, "shakes": 1, "L": 1.25, "D": 1.0, "kcal": 1697, "prot": 136}}}, {"date": "2026-12-16", "bf": "bowl", "lunch": "tempeh", "dinner": "bolo", "frozen": false, "p": {"p1": {"bf": 1.25, "shakes": 1, "L": 1.75, "D": 1.5, "kcal": 2292, "prot": 176}, "p2": {"bf": 1.0, "shakes": 1, "L": 1.0, "D": 1.25, "kcal": 1697, "prot": 136}}}, {"date": "2026-12-17", "bf": "bowl", "lunch": "curry", "dinner": "chili", "frozen": true, "p": {"p1": {"bf": 1.25, "shakes": 1, "L": 1.5, "D": 1.25, "kcal": 2259, "prot": 162}, "p2": {"bf": 1.0, "shakes": 1, "L": 1.0, "D": 1.0, "kcal": 1732, "prot": 129}}}, {"date": "2026-12-18", "bf": "bowl", "lunch": "chili", "dinner": "curry", "frozen": true, "p": {"p1": {"bf": 1.25, "shakes": 1, "L": 1.25, "D": 1.5, "kcal": 2259, "prot": 162}, "p2": {"bf": 1.0, "shakes": 1, "L": 1.0, "D": 1.0, "kcal": 1732, "prot": 129}}}, {"date": "2026-12-19", "bf": "pfann", "lunch": "curry", "dinner": "chili", "frozen": true, "p": {"p1": {"bf": 1.25, "shakes": 1, "L": 1.5, "D": 1.25, "kcal": 2290, "prot": 158}, "p2": {"bf": 1.0, "shakes": 1, "L": 1.0, "D": 1.0, "kcal": 1757, "prot": 126}}}, {"date": "2026-12-20", "bf": "muesli", "lunch": "bolo", "dinner": "curry", "frozen": true, "p": {"p1": {"bf": 1.25, "shakes": 1, "L": 1.25, "D": 1.5, "kcal": 2188, "prot": 163}, "p2": {"bf": 1.0, "shakes": 1, "L": 1.0, "D": 1.0, "kcal": 1675, "prot": 130}}}, {"date": "2026-12-21", "bf": "bowl", "lunch": "soba", "dinner": "soja", "frozen": false, "p": {"p1": {"bf": 1.25, "shakes": 1, "L": 1.75, "D": 1.75, "kcal": 2261, "prot": 173}, "p2": {"bf": 1.0, "shakes": 1, "L": 1.25, "D": 1.25, "kcal": 1710, "prot": 136}}}, {"date": "2026-12-22", "bf": "muesli", "lunch": "soja", "dinner": "soba", "frozen": false, "p": {"p1": {"bf": 1.25, "shakes": 1, "L": 1.5, "D": 1.75, "kcal": 2199, "prot": 166}, "p2": {"bf": 1.0, "shakes": 1, "L": 1.25, "D": 1.25, "kcal": 1744, "prot": 136}}}, {"date": "2026-12-23", "bf": "bowl", "lunch": "soba", "dinner": "soja", "frozen": false, "p": {"p1": {"bf": 1.25, "shakes": 1, "L": 1.75, "D": 1.75, "kcal": 2261, "prot": 173}, "p2": {"bf": 1.0, "shakes": 1, "L": 1.25, "D": 1.25, "kcal": 1710, "prot": 136}}}, {"date": "2026-12-24", "bf": "muesli", "lunch": "lasagne", "dinner": "dal", "frozen": true, "p": {"p1": {"bf": 1.25, "shakes": 1, "L": 1.5, "D": 1.25, "kcal": 2226, "prot": 161}, "p2": {"bf": 1.0, "shakes": 1, "L": 1.0, "D": 1.0, "kcal": 1721, "prot": 129}}}, {"date": "2026-12-25", "bf": "bowl", "lunch": "dal", "dinner": "lasagne", "frozen": true, "p": {"p1": {"bf": 1.25, "shakes": 1, "L": 1.5, "D": 1.25, "kcal": 2218, "prot": 162}, "p2": {"bf": 1.0, "shakes": 1, "L": 1.0, "D": 1.0, "kcal": 1687, "prot": 129}}}, {"date": "2026-12-26", "bf": "pfann", "lunch": "lasagne", "dinner": "dal", "frozen": true, "p": {"p1": {"bf": 1.25, "shakes": 1, "L": 1.5, "D": 1.25, "kcal": 2216, "prot": 157}, "p2": {"bf": 1.0, "shakes": 1, "L": 1.0, "D": 1.0, "kcal": 1713, "prot": 126}}}, {"date": "2026-12-27", "bf": "bowl", "lunch": "dal", "dinner": "lasagne", "frozen": true, "p": {"p1": {"bf": 1.25, "shakes": 1, "L": 1.5, "D": 1.25, "kcal": 2218, "prot": 162}, "p2": {"bf": 1.0, "shakes": 1, "L": 1.0, "D": 1.0, "kcal": 1687, "prot": 129}}}], "weeks": [{"w": 0, "shop": "2026-12-12", "prep": "2026-12-13", "from_": "2026-12-14", "to": "2026-12-20", "dishes": [{"key": "tempeh", "teile": 8.25, "mult": 2.06, "ing": [["Tempeh", 930], ["Rote Zwiebeln", 250], ["Pak Choi", 930], ["Knoblauch", 30], ["Ingwer frisch", 25], ["Weiße Misopaste (Shiro Miso)", 75], ["Umami-Soße (selbst gemacht, S. 5)", 60], ["Reisessig", 30], ["Dattelsirup (selbst gemacht, S. 3)", 8.2], ["Paprika", 165], ["Champignons", 205], ["Frühlingszwiebeln", 125]]}, {"key": "bolo", "teile": 10.5, "mult": 2.62, "ing": [["Stückige Tomaten (Dose/Tetra)", 2100], ["Rote Zwiebeln", 315], ["Knoblauch", 40], ["Champignons", 605], ["Tomatenmark", 160], ["Weiße Misopaste (Shiro Miso)", 45], ["Hefeflocken", 25], ["Dattelsirup (selbst gemacht, S. 3)", 5.2], ["Linsen gekocht (Dose/Glas, abgetr.)", 920], ["Vollkornpasta", 605], ["Nuss-Parmesan (selbst gemacht, S. 4)", 40], ["Sojagranulat / Sojaschnetzel fein", 260]]}, {"key": "curry", "teile": 10.0, "mult": 2.5, "ing": [["Rote Zwiebeln", 300], ["Knoblauch", 25], ["Blumenkohl", 1750], ["Grüne Bohnen (TK geht auch)", 560], ["Stückige Tomaten (Dose/Tetra)", 1000], ["Geröstete Paprika (Glas)", 375], ["Sojadrink ungesüßt", 625], ["Hefeflocken", 40], ["Kichererbsen (abgetropft)", 675], ["Tofu natur", 1000]]}, {"key": "chili", "teile": 6.75, "mult": 1.69, "ing": [["Rote Zwiebeln", 200], ["Paprika", 270], ["Knoblauch", 15], ["Chilischote frisch", 15], ["Champignons", 255], ["Tomatenmark", 100], ["Stückige Tomaten (Dose/Tetra)", 675], ["Rote Linsen (trocken)", 170], ["Kidneybohnen (abgetropft)", 480], ["Schwarze Bohnen (abgetropft)", 540], ["Umami-Soße (selbst gemacht, S. 5)", 50], ["Sojagranulat / Sojaschnetzel fein", 100]]}], "side": {"Naturreis": 1500}, "boxes": [{"date": "2026-12-14", "meal": "lunch", "p": "p1", "dish": "tempeh", "teile": 1.75, "side": "reis", "sideG": 105, "frozen": false}, {"date": "2026-12-14", "meal": "lunch", "p": "p2", "dish": "tempeh", "teile": 1.0, "side": "reis", "sideG": 60, "frozen": false}, {"date": "2026-12-14", "meal": "dinner", "p": "p1", "dish": "bolo", "teile": 1.5, "side": null, "sideG": 0, "frozen": false}, {"date": "2026-12-14", "meal": "dinner", "p": "p2", "dish": "bolo", "teile": 1.25, "side": null, "sideG": 0, "frozen": false}, {"date": "2026-12-15", "meal": "lunch", "p": "p1", "dish": "bolo", "teile": 1.5, "side": null, "sideG": 0, "frozen": false}, {"date": "2026-12-15", "meal": "lunch", "p": "p2", "dish": "bolo", "teile": 1.25, "side": null, "sideG": 0, "frozen": false}, {"date": "2026-12-15", "meal": "dinner", "p": "p1", "dish": "tempeh", "teile": 1.75, "side": "reis", "sideG": 105, "frozen": false}, {"date": "2026-12-15", "meal": "dinner", "p": "p2", "dish": "tempeh", "teile": 1.0, "side": "reis", "sideG": 60, "frozen": false}, {"date": "2026-12-16", "meal": "lunch", "p": "p1", "dish": "tempeh", "teile": 1.75, "side": "reis", "sideG": 105, "frozen": false}, {"date": "2026-12-16", "meal": "lunch", "p": "p2", "dish": "tempeh", "teile": 1.0, "side": "reis", "sideG": 60, "frozen": false}, {"date": "2026-12-16", "meal": "dinner", "p": "p1", "dish": "bolo", "teile": 1.5, "side": null, "sideG": 0, "frozen": false}, {"date": "2026-12-16", "meal": "dinner", "p": "p2", "dish": "bolo", "teile": 1.25, "side": null, "sideG": 0, "frozen": false}, {"date": "2026-12-17", "meal": "lunch", "p": "p1", "dish": "curry", "teile": 1.5, "side": "reis", "sideG": 90, "frozen": true}, {"date": "2026-12-17", "meal": "lunch", "p": "p2", "dish": "curry", "teile": 1.0, "side": "reis", "sideG": 60, "frozen": true}, {"date": "2026-12-17", "meal": "dinner", "p": "p1", "dish": "chili", "teile": 1.25, "side": "reis", "sideG": 75, "frozen": true}, {"date": "2026-12-17", "meal": "dinner", "p": "p2", "dish": "chili", "teile": 1.0, "side": "reis", "sideG": 60, "frozen": true}, {"date": "2026-12-18", "meal": "lunch", "p": "p1", "dish": "chili", "teile": 1.25, "side": "reis", "sideG": 75, "frozen": true}, {"date": "2026-12-18", "meal": "lunch", "p": "p2", "dish": "chili", "teile": 1.0, "side": "reis", "sideG": 60, "frozen": true}, {"date": "2026-12-18", "meal": "dinner", "p": "p1", "dish": "curry", "teile": 1.5, "side": "reis", "sideG": 90, "frozen": true}, {"date": "2026-12-18", "meal": "dinner", "p": "p2", "dish": "curry", "teile": 1.0, "side": "reis", "sideG": 60, "frozen": true}, {"date": "2026-12-19", "meal": "lunch", "p": "p1", "dish": "curry", "teile": 1.5, "side": "reis", "sideG": 90, "frozen": true}, {"date": "2026-12-19", "meal": "lunch", "p": "p2", "dish": "curry", "teile": 1.0, "side": "reis", "sideG": 60, "frozen": true}, {"date": "2026-12-19", "meal": "dinner", "p": "p1", "dish": "chili", "teile": 1.25, "side": "reis", "sideG": 75, "frozen": true}, {"date": "2026-12-19", "meal": "dinner", "p": "p2", "dish": "chili", "teile": 1.0, "side": "reis", "sideG": 60, "frozen": true}, {"date": "2026-12-20", "meal": "lunch", "p": "p1", "dish": "bolo", "teile": 1.25, "side": null, "sideG": 0, "frozen": true}, {"date": "2026-12-20", "meal": "lunch", "p": "p2", "dish": "bolo", "teile": 1.0, "side": null, "sideG": 0, "frozen": true}, {"date": "2026-12-20", "meal": "dinner", "p": "p1", "dish": "curry", "teile": 1.5, "side": "reis", "sideG": 90, "frozen": true}, {"date": "2026-12-20", "meal": "dinner", "p": "p2", "dish": "curry", "teile": 1.0, "side": "reis", "sideG": 60, "frozen": true}], "shopping": {"Trockenware": [{"item": "Haferflocken (grob)", "qty": "1 × Pck 500 g  (490 g)"}, {"item": "Leinsamen geschrotet", "qty": "1 × Pck 500 g  (75 g)"}, {"item": "Veganes Proteinpulver (Erbse/Soja, neutral oder Vanille)", "qty": "1 × Dose 1 kg  (800 g)"}, {"item": "Buchweizenmehl", "qty": "1 × Pck 500 g  (35 g)"}, {"item": "Maismehl / Polenta fein", "qty": "1 × Pck 500 g  (40 g)"}, {"item": "Ahornsirup", "qty": "0 × Fl 250 ml  (10 g)"}, {"item": "Vollkornpasta", "qty": "2 × Pck 500 g  (605 g)"}, {"item": "Sojagranulat / Sojaschnetzel fein", "qty": "2 × Pck 300 g  (365 g)"}, {"item": "Rote Linsen (trocken)", "qty": "1 × Pck 500 g  (170 g)"}, {"item": "Naturreis / roter Reis", "qty": "2 × Pck 1 kg  (1500 g)"}], "Konserven & Gläser": [{"item": "Cannellini/weiße Bohnen (abgetropft)", "qty": "2 × Dose (250 g abgetr.)  (420 g)"}, {"item": "Sojadrink ungesüßt", "qty": "7 × Pck 1 l  (6140 g)"}, {"item": "Stückige Tomaten (Dose/Tetra)", "qty": "10 × Dose 400 g  (3775 g)"}, {"item": "Tomatenmark", "qty": "2 × Tube/Glas 200 g  (260 g)"}, {"item": "Linsen gekocht (Dose/Glas, abgetr.)", "qty": "4 × Dose (250 g abgetr.)  (920 g)"}, {"item": "Geröstete Paprika (Glas)", "qty": "2 × Glas (290 g abgetr.)  (375 g)"}, {"item": "Kichererbsen (abgetropft)", "qty": "3 × Dose (250 g abgetr.)  (675 g)"}, {"item": "Kidneybohnen (abgetropft)", "qty": "2 × Dose (250 g abgetr.)  (480 g)"}, {"item": "Schwarze Bohnen (abgetropft)", "qty": "3 × Dose (250 g abgetr.)  (540 g)"}], "Tiefkühl": [{"item": "Beeren TK", "qty": "2 × Btl 300 g  (590 g)"}], "Obst & Gemüse": [{"item": "Bananen", "qty": "540 g  (≈ 4.5 × Stk)"}, {"item": "Rote Zwiebeln", "qty": "1065 g  (≈ 9 × Stk)"}, {"item": "Pak Choi", "qty": "930 g"}, {"item": "Knoblauch", "qty": "110 g  (≈ 22.5 × Zehe)"}, {"item": "Ingwer frisch", "qty": "25 g"}, {"item": "Paprika", "qty": "435 g  (≈ 2.75 × Stk)"}, {"item": "Champignons", "qty": "5 × Schale 250 g  (1065 g)"}, {"item": "Frühlingszwiebeln", "qty": "125 g  (≈ 8.25 × Stk)"}, {"item": "Blumenkohl", "qty": "1750 g  (≈ 2.5 × Kopf)"}, {"item": "Grüne Bohnen (TK geht auch)", "qty": "560 g"}, {"item": "Chilischote frisch", "qty": "15 g  (≈ 1.75 × Stk)"}], "Kühlregal": [{"item": "Sojajoghurt natur", "qty": "1 × Becher 500 g  (225 g)"}, {"item": "Tempeh", "qty": "5 × Pck 200 g  (930 g)"}, {"item": "Tofu natur", "qty": "5 × Pck 200 g  (1000 g)"}], "Gewürze & Vorrat": [{"item": "Weiße Misopaste (Shiro Miso)", "qty": "1 × Glas 300 g  (120 g)"}, {"item": "Reisessig", "qty": "30 g"}, {"item": "Hefeflocken", "qty": "1 × Dose 150 g  (65 g)"}]}}, {"w": 1, "shop": "2026-12-19", "prep": "2026-12-20", "from_": "2026-12-21", "to": "2026-12-27", "dishes": [{"key": "soba", "teile": 9.0, "mult": 2.25, "ing": [["Mandelmus", 135], ["Knoblauch", 10], ["Ingwer frisch", 15], ["Umami-Soße (selbst gemacht, S. 5)", 70], ["Zitrone/Limette (Saft+Abrieb)", 35], ["Weiße Misopaste (Shiro Miso)", 40], ["Sobanudeln 100 % Buchweizen", 520], ["Edamame TK, ohne Schale", 675], ["Paprika", 360], ["Karotten", 180], ["Frühlingszwiebeln", 100], ["Sesam", 20], ["Räuchertofu", 450]]}, {"key": "soja", "teile": 8.75, "mult": 2.19, "ing": [["Sojaschnetzel (grob)", 330], ["Tomatenmark", 65], ["Weiße Misopaste (Shiro Miso)", 25], ["Rote Zwiebeln", 330], ["Paprika", 440], ["Staudensellerie", 175], ["Knoblauch", 35], ["Stückige Tomaten (Dose/Tetra)", 525]]}, {"key": "lasagne", "teile": 9.5, "mult": 1.58, "ing": [["Blumenkohl", 1110], ["Zucchini", 395], ["Aubergine", 475], ["Paprika", 255], ["Vollkorn-Lasagneplatten", 380], ["Cannellini/weiße Bohnen (abgetropft)", 505], ["Hefeflocken", 30], ["Sojadrink ungesüßt", 200], ["Zitrone/Limette (Saft+Abrieb)", 7.9], ["Weiße Misopaste (Shiro Miso)", 9.5], ["Tomatensoße/Marinara (Glas, ohne Zucker)", 1190], ["Nuss-Parmesan (selbst gemacht, S. 4)", 50], ["Tempeh", 635]]}, {"key": "dal", "teile": 9.5, "mult": 2.38, "ing": [["Gelbe Spalterbsen (trocken)", 830], ["Babyspinat / Brunnenkresse", 285], ["Stückige Tomaten (Dose/Tetra)", 570], ["Koriandergrün / Petersilie", 35], ["Knoblauch", 25], ["Ingwer frisch", 15], ["Chilischote frisch", 25], ["Hefeflocken", 25], ["Weiße Misopaste (Shiro Miso)", 15], ["Zitrone/Limette (Saft+Abrieb)", 25], ["Räuchertofu", 475]]}], "side": {"Quinoa": 525, "Naturreis": 570}, "boxes": [{"date": "2026-12-21", "meal": "lunch", "p": "p1", "dish": "soba", "teile": 1.75, "side": null, "sideG": 0, "frozen": false}, {"date": "2026-12-21", "meal": "lunch", "p": "p2", "dish": "soba", "teile": 1.25, "side": null, "sideG": 0, "frozen": false}, {"date": "2026-12-21", "meal": "dinner", "p": "p1", "dish": "soja", "teile": 1.75, "side": "quinoa", "sideG": 105, "frozen": false}, {"date": "2026-12-21", "meal": "dinner", "p": "p2", "dish": "soja", "teile": 1.25, "side": "quinoa", "sideG": 75, "frozen": false}, {"date": "2026-12-22", "meal": "lunch", "p": "p1", "dish": "soja", "teile": 1.5, "side": "quinoa", "sideG": 90, "frozen": false}, {"date": "2026-12-22", "meal": "lunch", "p": "p2", "dish": "soja", "teile": 1.25, "side": "quinoa", "sideG": 75, "frozen": false}, {"date": "2026-12-22", "meal": "dinner", "p": "p1", "dish": "soba", "teile": 1.75, "side": null, "sideG": 0, "frozen": false}, {"date": "2026-12-22", "meal": "dinner", "p": "p2", "dish": "soba", "teile": 1.25, "side": null, "sideG": 0, "frozen": false}, {"date": "2026-12-23", "meal": "lunch", "p": "p1", "dish": "soba", "teile": 1.75, "side": null, "sideG": 0, "frozen": false}, {"date": "2026-12-23", "meal": "lunch", "p": "p2", "dish": "soba", "teile": 1.25, "side": null, "sideG": 0, "frozen": false}, {"date": "2026-12-23", "meal": "dinner", "p": "p1", "dish": "soja", "teile": 1.75, "side": "quinoa", "sideG": 105, "frozen": false}, {"date": "2026-12-23", "meal": "dinner", "p": "p2", "dish": "soja", "teile": 1.25, "side": "quinoa", "sideG": 75, "frozen": false}, {"date": "2026-12-24", "meal": "lunch", "p": "p1", "dish": "lasagne", "teile": 1.5, "side": null, "sideG": 0, "frozen": true}, {"date": "2026-12-24", "meal": "lunch", "p": "p2", "dish": "lasagne", "teile": 1.0, "side": null, "sideG": 0, "frozen": true}, {"date": "2026-12-24", "meal": "dinner", "p": "p1", "dish": "dal", "teile": 1.25, "side": "reis", "sideG": 75, "frozen": true}, {"date": "2026-12-24", "meal": "dinner", "p": "p2", "dish": "dal", "teile": 1.0, "side": "reis", "sideG": 60, "frozen": true}, {"date": "2026-12-25", "meal": "lunch", "p": "p1", "dish": "dal", "teile": 1.5, "side": "reis", "sideG": 90, "frozen": true}, {"date": "2026-12-25", "meal": "lunch", "p": "p2", "dish": "dal", "teile": 1.0, "side": "reis", "sideG": 60, "frozen": true}, {"date": "2026-12-25", "meal": "dinner", "p": "p1", "dish": "lasagne", "teile": 1.25, "side": null, "sideG": 0, "frozen": true}, {"date": "2026-12-25", "meal": "dinner", "p": "p2", "dish": "lasagne", "teile": 1.0, "side": null, "sideG": 0, "frozen": true}, {"date": "2026-12-26", "meal": "lunch", "p": "p1", "dish": "lasagne", "teile": 1.5, "side": null, "sideG": 0, "frozen": true}, {"date": "2026-12-26", "meal": "lunch", "p": "p2", "dish": "lasagne", "teile": 1.0, "side": null, "sideG": 0, "frozen": true}, {"date": "2026-12-26", "meal": "dinner", "p": "p1", "dish": "dal", "teile": 1.25, "side": "reis", "sideG": 75, "frozen": true}, {"date": "2026-12-26", "meal": "dinner", "p": "p2", "dish": "dal", "teile": 1.0, "side": "reis", "sideG": 60, "frozen": true}, {"date": "2026-12-27", "meal": "lunch", "p": "p1", "dish": "dal", "teile": 1.5, "side": "reis", "sideG": 90, "frozen": true}, {"date": "2026-12-27", "meal": "lunch", "p": "p2", "dish": "dal", "teile": 1.0, "side": "reis", "sideG": 60, "frozen": true}, {"date": "2026-12-27", "meal": "dinner", "p": "p1", "dish": "lasagne", "teile": 1.25, "side": null, "sideG": 0, "frozen": true}, {"date": "2026-12-27", "meal": "dinner", "p": "p2", "dish": "lasagne", "teile": 1.0, "side": null, "sideG": 0, "frozen": true}], "shopping": {"Trockenware": [{"item": "Haferflocken (grob)", "qty": "1 × Pck 500 g  (520 g)"}, {"item": "Leinsamen geschrotet", "qty": "1 × Pck 500 g  (80 g)"}, {"item": "Veganes Proteinpulver (Erbse/Soja, neutral oder Vanille)", "qty": "1 × Dose 1 kg  (800 g)"}, {"item": "Buchweizenmehl", "qty": "1 × Pck 500 g  (35 g)"}, {"item": "Maismehl / Polenta fein", "qty": "1 × Pck 500 g  (40 g)"}, {"item": "Ahornsirup", "qty": "0 × Fl 250 ml  (10 g)"}, {"item": "Mandelmus", "qty": "1 × Glas 250 g  (135 g)"}, {"item": "Sobanudeln 100 % Buchweizen", "qty": "3 × Pck 250 g  (520 g)"}, {"item": "Sesam", "qty": "1 × Pck 250 g  (20 g)"}, {"item": "Sojaschnetzel (grob)", "qty": "2 × Pck 300 g  (330 g)"}, {"item": "Vollkorn-Lasagneplatten", "qty": "2 × Pck 250 g  (380 g)"}, {"item": "Gelbe Spalterbsen (trocken)", "qty": "2 × Pck 500 g  (830 g)"}, {"item": "Quinoa", "qty": "1 × Pck 500 g  (525 g)"}, {"item": "Naturreis / roter Reis", "qty": "1 × Pck 1 kg  (570 g)"}], "Konserven & Gläser": [{"item": "Cannellini/weiße Bohnen (abgetropft)", "qty": "4 × Dose (250 g abgetr.)  (845 g)"}, {"item": "Sojadrink ungesüßt", "qty": "6 × Pck 1 l  (5770 g)"}, {"item": "Tomatenmark", "qty": "1 × Tube/Glas 200 g  (65 g)"}, {"item": "Stückige Tomaten (Dose/Tetra)", "qty": "3 × Dose 400 g  (1095 g)"}, {"item": "Tomatensoße/Marinara (Glas, ohne Zucker)", "qty": "3 × Glas 400 g  (1190 g)"}], "Tiefkühl": [{"item": "Beeren TK", "qty": "2 × Btl 300 g  (505 g)"}, {"item": "Edamame TK, ohne Schale", "qty": "2 × Btl 400 g  (675 g)"}], "Obst & Gemüse": [{"item": "Bananen", "qty": "610 g  (≈ 5.25 × Stk)"}, {"item": "Knoblauch", "qty": "70 g  (≈ 13.75 × Zehe)"}, {"item": "Ingwer frisch", "qty": "30 g"}, {"item": "Zitrone/Limette (Saft+Abrieb)", "qty": "65 g  (≈ 1.25 × Stk)"}, {"item": "Paprika", "qty": "1050 g  (≈ 6.75 × Stk)"}, {"item": "Karotten", "qty": "180 g  (≈ 2.25 × Stk)"}, {"item": "Frühlingszwiebeln", "qty": "100 g  (≈ 6.75 × Stk)"}, {"item": "Rote Zwiebeln", "qty": "330 g  (≈ 2.75 × Stk)"}, {"item": "Staudensellerie", "qty": "175 g  (≈ 4.5 × Stange)"}, {"item": "Blumenkohl", "qty": "1110 g  (≈ 1.75 × Kopf)"}, {"item": "Zucchini", "qty": "395 g  (≈ 1.75 × Stk)"}, {"item": "Aubergine", "qty": "475 g  (≈ 1.75 × Stk)"}, {"item": "Babyspinat / Brunnenkresse", "qty": "285 g"}, {"item": "Koriandergrün / Petersilie", "qty": "35 g"}, {"item": "Chilischote frisch", "qty": "25 g  (≈ 2.5 × Stk)"}], "Kühlregal": [{"item": "Sojajoghurt natur", "qty": "1 × Becher 500 g  (225 g)"}, {"item": "Räuchertofu", "qty": "5 × Pck 200 g  (925 g)"}, {"item": "Tempeh", "qty": "4 × Pck 200 g  (635 g)"}], "Gewürze & Vorrat": [{"item": "Weiße Misopaste (Shiro Miso)", "qty": "1 × Glas 300 g  (90 g)"}, {"item": "Hefeflocken", "qty": "1 × Dose 150 g  (55 g)"}]}}], "recipes": {"bowl": {"name": "Getreidebrei-Frühstücksbowl", "page": "Frühstück", "kind": "breakfast", "store": "frisch", "side": null, "base": 4, "note": "Statt Mandelmilch Sojadrink, + 25 g Proteinpulver pro Portion eingerührt. Hafer (oder Reis/Quinoa-Rest) mit Bohnen, Drink, Leinsamen, Kurkuma 2–3 Min. in der Mikrowelle, Beeren + Banane drauf.", "steps": ["Haferflocken, zerdrückte Bohnen, Sojadrink, Leinsamen, Prise Kurkuma/Ingwer in Schüssel", "2–3 Min. Mikrowelle, Proteinpulver einrühren", "Beeren und Banane drauf"], "kcal": 366, "prot": 31.7, "teilKcal": 366, "teilProt": 31.7, "ing": [["Haferflocken (grob)", 130], ["Cannellini/weiße Bohnen (abgetropft)", 150], ["Sojadrink ungesüßt", 500], ["Leinsamen geschrotet", 21], ["Beeren TK", 150], ["Bananen", 120], ["Veganes Proteinpulver (Erbse/Soja, neutral oder Vanille)", 100]]}, "pfann": {"name": "Buchweizenpfannkuchen", "page": "Frühstück", "kind": "breakfast", "store": "frisch", "side": null, "base": 4, "note": "Ahornsirup auf 1 EL reduziert, 20 g Proteinpulver pro Portion in den Teig, dazu je 100 g Sojajoghurt + Beeren.", "steps": ["Trockene Zutaten + Proteinpulver + 1 TL Backpulver + ½ TL Natron mischen", "Banane zerdrücken, mit 2 EL Essig, Sirup, Sojadrink verrühren, unterheben", "In beschichteter Pfanne ohne Fett kleine Pfannkuchen backen", "Mit Sojajoghurt und Beeren servieren"], "kcal": 391, "prot": 28.8, "teilKcal": 391, "teilProt": 28.8, "ing": [["Buchweizenmehl", 60], ["Haferflocken (grob)", 45], ["Maismehl / Polenta fein", 70], ["Bananen", 120], ["Sojadrink ungesüßt", 480], ["Ahornsirup", 20], ["Veganes Proteinpulver (Erbse/Soja, neutral oder Vanille)", 80], ["Sojajoghurt natur", 400], ["Beeren TK", 300]]}, "muesli": {"name": "Bananen-Müsli (warm)", "page": "Frühstück", "kind": "breakfast", "store": "frisch", "side": null, "base": 2, "note": "Statt Apfelsaft Sojadrink (mehr Eiweiß, weniger Zucker), Rosinen weggelassen, + Proteinpulver und Leinsamen.", "steps": ["Banane in Scheiben, Hafer drauf, Sojadrink drüber", "1,5 Min. Mikrowelle", "Proteinpulver + Leinsamen einrühren"], "kcal": 399, "prot": 31.9, "teilKcal": 399, "teilProt": 31.9, "ing": [["Bananen", 120], ["Haferflocken (grob)", 90], ["Sojadrink ungesüßt", 300], ["Veganes Proteinpulver (Erbse/Soja, neutral oder Vanille)", 50], ["Leinsamen geschrotet", 14]]}, "tempeh": {"name": "Geschmorter Tempeh & Pak Choi", "page": "S. 128", "kind": "main", "store": "kühl", "side": "reis", "base": 4, "note": "Pak Choi wird aufgetaut matschig, daher Mo–Mi.", "steps": ["Tempeh-Würfel 15 Min. dämpfen", "Zwiebel + Pak Choi in wenig Brühe 5 Min. schmoren, rausnehmen", "Restliche Brühe mit Knoblauch, Ingwer, Miso, Essig, Tamari, Chili, Dattelzucker; Paprika, Pilze, Frühlingszwiebeln, Tempeh 5 Min. köcheln", "Pak Choi zurück, 3 Min. durchwärmen"], "kcal": 289, "prot": 26.1, "teilKcal": 502, "teilProt": 30.6, "ing": [["Tempeh", 450], ["Rote Zwiebeln", 120], ["Pak Choi", 450], ["Knoblauch", 15], ["Ingwer frisch", 12], ["Weiße Misopaste (Shiro Miso)", 36], ["Umami-Soße (selbst gemacht, S. 5)", 30], ["Reisessig", 15], ["Dattelsirup (selbst gemacht, S. 3)", 4], ["Paprika", 80], ["Champignons", 100], ["Frühlingszwiebeln", 60]]}, "bolo": {"name": "Vollkornpasta mit Linsen-Bolognese", "page": "S. 150", "kind": "main", "store": "beides", "side": null, "base": 4, "note": "+ 100 g Sojagranulat (in 250 ml Brühe eingeweicht) in die Soße – verdoppelt fast das Eiweiß.", "steps": ["Sojagranulat in heißer Brühe 10 Min. quellen lassen", "Zwiebel, Knoblauch 5 Min. im Tomatensaft köcheln, Pilze 2 Min.", "Tomatenmark, Miso, Hefeflocken, Kräuter, Chili, Dattelzucker in 250 ml Wasser einrühren", "Tomaten, Linsen, Sojagranulat dazu, 15 Min. köcheln", "Pasta al dente kochen, getrennt von der Soße portionieren"], "kcal": 507, "prot": 34.5, "teilKcal": 507, "teilProt": 34.5, "ing": [["Stückige Tomaten (Dose/Tetra)", 800], ["Rote Zwiebeln", 120], ["Knoblauch", 15], ["Champignons", 230], ["Tomatenmark", 60], ["Weiße Misopaste (Shiro Miso)", 18], ["Hefeflocken", 10], ["Dattelsirup (selbst gemacht, S. 3)", 2], ["Linsen gekocht (Dose/Glas, abgetr.)", 350], ["Vollkornpasta", 230], ["Nuss-Parmesan (selbst gemacht, S. 4)", 15], ["Sojagranulat / Sojaschnetzel fein", 100]]}, "chili": {"name": "Drei-Bohnen-Chili", "page": "S. 64", "kind": "main", "store": "gefroren", "side": "reis", "base": 4, "note": "+ 60 g Sojagranulat.", "steps": ["Zwiebel + Paprika in 250 ml Brühe 5 Min. köcheln", "Knoblauch, Chili, Pilze, 2 EL Chilipulver, Tomatenmark einrühren", "Restliche Zutaten + Sojagranulat + 250 ml Brühe (+ 150 ml Wasser fürs Granulat), 50 Min. köcheln"], "kcal": 384, "prot": 29.0, "teilKcal": 597, "teilProt": 33.5, "ing": [["Rote Zwiebeln", 120], ["Paprika", 160], ["Knoblauch", 10], ["Chilischote frisch", 10], ["Champignons", 150], ["Tomatenmark", 60], ["Stückige Tomaten (Dose/Tetra)", 400], ["Rote Linsen (trocken)", 100], ["Kidneybohnen (abgetropft)", 285], ["Schwarze Bohnen (abgetropft)", 320], ["Umami-Soße (selbst gemacht, S. 5)", 30], ["Sojagranulat / Sojaschnetzel fein", 60]]}, "curry": {"name": "Kichererbsen-Blumenkohl-Curry", "page": "S. 130", "kind": "main", "store": "gefroren", "side": "reis", "base": 4, "note": "Mandelmilch → Sojadrink; + 400 g Tofu-Würfel (am Ende mitköcheln).", "steps": ["Zwiebel, Knoblauch in 250 ml Brühe 3 Min.; 1½ EL Curry", "Blumenkohl, Bohnen, Tomaten, Paprika, zugedeckt 20 Min.", "Teil pürieren, Sojadrink, Hefeflocken, Paprikapulver, Kichererbsen, Tofu, 10 Min. köcheln"], "kcal": 360, "prot": 28.3, "teilKcal": 573, "teilProt": 32.8, "ing": [["Rote Zwiebeln", 120], ["Knoblauch", 10], ["Blumenkohl", 700], ["Grüne Bohnen (TK geht auch)", 225], ["Stückige Tomaten (Dose/Tetra)", 400], ["Geröstete Paprika (Glas)", 150], ["Sojadrink ungesüßt", 250], ["Hefeflocken", 15], ["Kichererbsen (abgetropft)", 270], ["Tofu natur", 400]]}, "soba": {"name": "Sobanudeln & Edamame mit Mandelmus-Soße", "page": "S. 146", "kind": "main", "store": "kühl", "side": null, "base": 4, "note": "Edamame verdreifacht (300 g) + 200 g Räuchertofu-Würfel. Kalt essen – nicht einfrieren.", "steps": ["Mandelmus, Knoblauch, Ingwer, Tamari, Chili, Limette, Miso + 180 ml Wasser glatt mixen", "Soba nach Packung kochen, Edamame mitkochen, kalt abschrecken", "Mit Paprika, Karotte, Frühlingszwiebeln, Tofu und Soße mischen, Sesam drüber"], "kcal": 505, "prot": 28.8, "teilKcal": 505, "teilProt": 28.8, "ing": [["Mandelmus", 60], ["Knoblauch", 5], ["Ingwer frisch", 6], ["Umami-Soße (selbst gemacht, S. 5)", 30], ["Zitrone/Limette (Saft+Abrieb)", 15], ["Weiße Misopaste (Shiro Miso)", 18], ["Sobanudeln 100 % Buchweizen", 230], ["Edamame TK, ohne Schale", 300], ["Paprika", 160], ["Karotten", 80], ["Frühlingszwiebeln", 45], ["Sesam", 9], ["Räuchertofu", 200]]}, "soja": {"name": "Sojaschnetzel Louisiana Style", "page": "S. 137", "kind": "main", "store": "kühl", "side": "quinoa", "base": 4, "note": "Sojaschnetzel von 40 g auf 150 g erhöht (+ entsprechend 500 ml Brühe statt 310 ml). Kreolische Würzung: salzfreie Cajun-Mischung.", "steps": ["Schnetzel + 500 ml Brühe + 1 EL Cajun aufkochen, 5 Min. zugedeckt köcheln", "Tomatenmark, Miso, Zwiebel, Paprika, Sellerie, Knoblauch, 10 Min.", "Tomaten, Lorbeer, Thymian, Basilikum, Pfeffer, offen 15 Min. reduzieren", "Mit scharfer Soße servieren"], "kcal": 192, "prot": 21.4, "teilKcal": 414, "teilProt": 29.8, "ing": [["Sojaschnetzel (grob)", 150], ["Tomatenmark", 30], ["Weiße Misopaste (Shiro Miso)", 12], ["Rote Zwiebeln", 150], ["Paprika", 200], ["Staudensellerie", 80], ["Knoblauch", 15], ["Stückige Tomaten (Dose/Tetra)", 240]]}, "lasagne": {"name": "Lasagne aus geröstetem Gemüse", "page": "S. 111", "kind": "main", "store": "gefroren", "side": null, "base": 6, "note": "Mandelmilch → Sojadrink; + 400 g zerbröselter, gedämpfter Tempeh in der Tomatensoße (Tipp aus dem Buch). Marinara aus dem Glas.", "steps": ["Blumenkohl- und Gemüsescheiben bei 220 °C ca. 20 Min. rösten", "Tempeh zerbröseln, 10 Min. dämpfen, mit Marinara mischen", "Blumenkohl mit Bohnen, Hefeflocken, Sojadrink, Zitrone, Miso, Gewürzen zu Creme häckseln", "Schichten: Soße – Platten – Gemüse – Creme, wiederholen, Nuss-Parmesan drauf", "Abgedeckt 30–40 Min. bei 180 °C backen, 10 Min. ruhen"], "kcal": 496, "prot": 30.3, "teilKcal": 496, "teilProt": 30.3, "ing": [["Blumenkohl", 700], ["Zucchini", 250], ["Aubergine", 300], ["Paprika", 160], ["Vollkorn-Lasagneplatten", 240], ["Cannellini/weiße Bohnen (abgetropft)", 320], ["Hefeflocken", 20], ["Sojadrink ungesüßt", 125], ["Zitrone/Limette (Saft+Abrieb)", 5], ["Weiße Misopaste (Shiro Miso)", 6], ["Tomatensoße/Marinara (Glas, ohne Zucker)", 750], ["Nuss-Parmesan (selbst gemacht, S. 4)", 30], ["Tempeh", 400]]}, "dal": {"name": "Gelbe-Erbsen-Dal mit Spinat", "page": "Hülsenfrüchte-Kapitel", "kind": "main", "store": "gefroren", "side": "reis", "base": 4, "note": "Brunnenkresse → Spinat; + 200 g Räuchertofu-Würfel.", "steps": ["Spalterbsen 1 Std. in kochendem Wasser einweichen, abgießen", "Mit 750 ml Brühe 45–60 Min. weich kochen", "Spinat, Tomaten, Koriander unterrühren", "Knoblauch, Ingwer, Chili in 2 EL Wasser 1 Min. dünsten, mit Hefeflocken, Miso, Gewürzen, Zitrone in den Dal; Tofu-Würfel dazu"], "kcal": 416, "prot": 31.3, "teilKcal": 629, "teilProt": 35.8, "ing": [["Gelbe Spalterbsen (trocken)", 350], ["Babyspinat / Brunnenkresse", 120], ["Stückige Tomaten (Dose/Tetra)", 240], ["Koriandergrün / Petersilie", 15], ["Knoblauch", 10], ["Ingwer frisch", 6], ["Chilischote frisch", 10], ["Hefeflocken", 10], ["Weiße Misopaste (Shiro Miso)", 6], ["Zitrone/Limette (Saft+Abrieb)", 10], ["Räuchertofu", 200]]}}, "targets": {"p1": 2230, "p2": 1710}, "shake": {"kcal": 196, "prot": 31, "ing": "30 g Proteinpulver + 250 ml Sojadrink"}, "sideG": 60, "basics": [{"key": "pikant", "name": "Pikante Gewürzmischung", "page": "S. 4", "yield_": "ca. 8 EL – reicht ca. 4 Wochen", "make": 2, "shop": [["Hefeflocken", "2 EL"], ["Zwiebelpulver", "1 EL"], ["Petersilie getrocknet", "1 EL"], ["Basilikum getrocknet", "1 EL"], ["Thymian getrocknet", "2 TL"], ["Knoblauchpulver", "2 TL"], ["Senfpulver", "2 TL"], ["Paprikapulver", "2 TL"], ["Kurkuma", "½ TL"], ["Selleriesamen", "½ TL"]], "how": "Alles in Gewürz-/Kaffeemühle mahlen, ins Schraubglas. Doppelte Menge machen."}, {"key": "umami", "name": "Umami-Soße", "page": "S. 5", "yield_": "ca. 300 ml – Kühlschrank ca. 2 Wochen, Rest in Eiswürfelform einfrieren", "make": 2, "shop": [["Gemüsebrühe", "250 ml"], ["Knoblauch", "1 TL"], ["Ingwer", "1 TL"], ["Melasse (Zuckerrohr)", "1 EL"], ["Dattelsirup", "1½ TL"], ["Tomatenmark", "½ TL"], ["Misopaste", "1½ TL"], ["Zitrone püriert", "2 TL"], ["Reisessig", "1 EL"]], "how": "Doppelte Menge: Hälfte in den Kühlschrank (Woche 1), Hälfte als Eiswürfel einfrieren (Woche 2)."}, {"key": "nussparm", "name": "Nuss-Parmesan", "page": "S. 4", "yield_": "ca. 170 g – Kühlschrank, reicht beide Wochen", "make": 1, "shop": [["Mandeln", "65 g"], ["Paranüsse", "75 g"], ["Hefeflocken", "25 g"], ["Pikante Gewürzmischung", "2 TL"]], "how": "Alles in der Küchenmaschine fein mahlen, Dose, Kühlschrank."}, {"key": "dattelsirup", "name": "Dattelsirup", "page": "S. 3", "yield_": "ca. 375 ml – Kühlschrank 2–3 Wochen", "make": 1, "shop": [["Datteln entsteint", "150 g"], ["Wasser kochend", "250 ml"], ["Zitrone püriert", "1 TL"]], "how": "Datteln 1 Std. einweichen, mit Wasser + Zitrone glatt mixen. Ersetzt Dattelzucker/Ahornsirup in allen Rezepten."}, {"key": "zitrone", "name": "Pürierte Zitrone/Limette", "page": "S. 3 (Infokasten)", "yield_": "Eiswürfel à 1 TL", "make": 1, "shop": [["Bio-Zitronen", "2"], ["Bio-Limetten", "1"]], "how": "Schälen, ganz pürieren, in Silikon-Eiswürfelform (TL-Portionen) einfrieren."}], "bought": "Gekauft statt selbst gemacht: Gemüsebrühe (salzfreies Pulver – laut Buchhinweis S. 6 ok), Hot Sauce, Harissa, geröstete Paprika (Glas), Marinara (Glas), Sojadrink statt Mandelmilch.", "spices": ["Currypulver", "Kreuzkümmel gemahlen", "Koriander gemahlen", "Kurkuma", "Paprikapulver geräuchert", "Chiliflocken", "Chilipulver", "Cayennepfeffer", "Schwarzer Pfeffer", "Thymian getrocknet", "Oregano getrocknet", "Basilikum getrocknet", "Lorbeerblätter", "Zwiebelpulver", "Knoblauchpulver", "Cajun-/Kreolische Gewürzmischung (salzfrei)", "Backpulver", "Natron", "Apfel- oder Weißweinessig", "Scharfe Soße (z. B. Sriracha)"]}</script>
+<script type="application/json" id="trData">{"str": [{"day": 1, "title": "Tag 1 – Kniebeuge & Beine", "dur": "90 Min + 30 Min Vorbereitung/Warm-up", "ex": [{"id": "t1a", "name": "Back Squat", "scheme": "E3MOM 18 Min", "sets": 6, "reps": "5", "inc": 2, "typ": "w", "p1": {"name": "Box Squat, hoher Kasten (Oberschenkel über parallel)", "note": "Knie-Version (Knorpelschaden/Meniskus): nur schmerzfreier Bereich, langsam runter, kein Abfedern. Steigerung erst, wenn 24 h danach kein Schwellen/Schmerz.", "inc": 2}, "note": ""}, {"id": "t1b", "name": "Bulgarian Split Squat", "scheme": "5 Sätze, so schwer wie möglich", "sets": 5, "reps": "12", "inc": 2, "typ": "w", "p1": {"name": "Step-up auf niedrige Box (20–30 cm), langsam", "note": "Knie-Version (Knorpelschaden/Meniskus): Box niedrig, kontrolliert ab.", "inc": 1}, "note": ""}, {"id": "t1c", "name": "Sandbag Hip Thrust", "scheme": "5 Sätze (im Wechsel mit oben)", "sets": 5, "reps": "10", "inc": 2.5, "typ": "w", "p1": null, "note": ""}, {"id": "t1d", "name": "Single-Leg Deadlift (pro Seite)", "scheme": "E3MOM 15 Min", "sets": 5, "reps": "10", "inc": 2, "typ": "w", "p1": null, "note": ""}, {"id": "t1e", "name": "Core-EMOM: 50 s Plank / 20 Lateral Crunch mit KH / 20 Crossing V-Ups", "scheme": "EMOM 15 Min", "sets": 1, "reps": "5 Runden", "inc": 0, "typ": "w", "p1": null, "note": "Gewicht = Kurzhantel beim Lateral Crunch"}]}, {"day": 2, "title": "Tag 2 – Zug", "dur": "60 Min + 30 Min Warm-up/Umbau", "ex": [{"id": "t2a", "name": "Exzentrische Pull-ups (Ziel 30 s)", "scheme": "E2MOM 12 Min", "sets": 6, "reps": "30 s", "inc": 1, "typ": "t", "p1": null, "note": "Gewicht = Zusatzgewicht; Wdh = Sekunden"}, {"id": "t2b", "name": "Seal Row (KH/LH)", "scheme": "E2MOM 12 Min", "sets": 6, "reps": "8", "inc": 1.25, "typ": "w", "p1": null, "note": ""}, {"id": "t2c", "name": "Bent-over Row 8–12 + 10 Bent-over Lateral Raises", "scheme": "E3MOM 15 Min", "sets": 5, "reps": "8–12", "inc": 1.25, "typ": "w", "p1": null, "note": "Nicht wippen. Gewicht = Row"}, {"id": "t2d", "name": "Rudern 30 s an / 30 s aus, so hart wie möglich", "scheme": "10 Min", "sets": 1, "reps": "Kalorien", "inc": 0, "typ": "c", "p1": {"name": "Ski-Erg oder EchoBike 30/30", "note": "Knie-Version (Knorpelschaden/Meniskus): Rudern hat tiefe Kniebeugung am Umkehrpunkt – Ski-Erg/EchoBike sind knieschonender.", "inc": 0}, "note": ""}]}, {"day": 3, "title": "Tag 3 – Drücken (Schulter)", "dur": "60 Min + 30 Min Warm-up/Umbau", "ex": [{"id": "t3a", "name": "Strict Press", "scheme": "E3MOM 18 Min", "sets": 6, "reps": "5", "inc": 1, "typ": "w", "p1": null, "note": ""}, {"id": "t3b", "name": "Landmine Press einarmig (Ausfallschritt-Stand)", "scheme": "E2MOM 10 Min", "sets": 5, "reps": "6/Arm", "inc": 1.25, "typ": "w", "p1": {"name": "Landmine Press einarmig, halbkniend auf Polster oder stehend parallel", "note": "Knie-Version (Knorpelschaden/Meniskus): kein tiefer Ausfallschritt.", "inc": 1.25}, "note": ""}, {"id": "t3c", "name": "KB Shrugs (4 s halten) + Lateral Raises", "scheme": "E3MOM 12 Min", "sets": 4, "reps": "8 + 10", "inc": 2, "typ": "w", "p1": null, "note": ""}, {"id": "t3d", "name": "EMOM: 30 s Handstand Hold (Shoulder Taps) / 40 s max. Push-ups", "scheme": "EMOM 10 Min", "sets": 5, "reps": "max", "inc": 0, "typ": "r", "p1": null, "note": "Wdh = Push-ups pro Runde"}]}, {"day": 4, "title": "Tag 4 – Kreuzheben & Hinge", "dur": "60 Min + 30 Min Warm-up/Umbau", "ex": [{"id": "t4a", "name": "Kreuzheben", "scheme": "E3MOM 21 Min", "sets": 7, "reps": "5", "inc": 2, "typ": "w", "p1": null, "note": ""}, {"id": "t4b", "name": "Good Mornings (weiter Stand, Fokus Po)", "scheme": "E2MOM 12 Min", "sets": 6, "reps": "5–8", "inc": 1, "typ": "w", "p1": null, "note": ""}, {"id": "t4c", "name": "Seated Banded Leg Curls", "scheme": "100 Wdh gesamt", "sets": 1, "reps": "100", "inc": 0, "typ": "b", "p1": null, "note": "Band-Farbe notieren"}, {"id": "t4d", "name": "4 Min Hollow Hold – bei jedem Absetzen 10 Sit-ups", "scheme": "4 Min", "sets": 1, "reps": "Sit-ups", "inc": 0, "typ": "r", "p1": null, "note": ""}]}, {"day": 5, "title": "Tag 5 – Frontkniebeuge & Beine", "dur": "90 Min + 30 Min Vorbereitung/Warm-up", "ex": [{"id": "t5a", "name": "Front Squat", "scheme": "E3MOM 18 Min", "sets": 6, "reps": "5", "inc": 2, "typ": "w", "p1": {"name": "Beinpresse, begrenzter Winkel (bis ca. 60–90° Kniebeugung)", "note": "Knie-Version (Knorpelschaden/Meniskus): Bewegungsumfang mit Physio festlegen, schmerzfrei.", "inc": 5}, "note": ""}, {"id": "t5b", "name": "KH-Ausfallschritte", "scheme": "5 Sätze, so schwer wie möglich", "sets": 5, "reps": "12", "inc": 1, "typ": "w", "p1": {"name": "Hip Thrust einbeinig / Glute Bridge einbeinig", "note": "Knie-Version (Knorpelschaden/Meniskus): Ausfallschritte belasten Knorpel unter Beugung stark.", "inc": 0}, "note": ""}, {"id": "t5c", "name": "Box Pistols mit Gewicht", "scheme": "5 Sätze (im Wechsel)", "sets": 5, "reps": "10", "inc": 1, "typ": "w", "p1": {"name": "Terminal Knee Extension mit Band (pro Seite)", "note": "Knie-Version (Knorpelschaden/Meniskus): Pistols = tiefe einbeinige Kniebeuge unter Last → gestrichen.", "inc": 0}, "note": ""}, {"id": "t5d", "name": "Banded Glute Walk seitlich 30 s/Seite + 30 s Hollow Hold", "scheme": "E3MOM 15 Min", "sets": 5, "reps": "—", "inc": 0, "typ": "b", "p1": null, "note": ""}, {"id": "t5e", "name": "3 Runden: 5 strict Toes-to-Bar, 10 Superman, 30 s Ring Dip Top Hold", "scheme": "3 Runden", "sets": 3, "reps": "—", "inc": 0, "typ": "r", "p1": null, "note": ""}]}, {"day": 6, "title": "Tag 6 – Zug", "dur": "60 Min + 30 Min Warm-up/Umbau", "ex": [{"id": "t6a", "name": "Exzentrische Chin-ups (30 s)", "scheme": "E2MOM 12 Min", "sets": 6, "reps": "30 s", "inc": 1, "typ": "t", "p1": null, "note": "Gewicht = Zusatzgewicht"}, {"id": "t6b", "name": "T-Bar Row", "scheme": "E2MOM 12 Min", "sets": 6, "reps": "8", "inc": 2.5, "typ": "w", "p1": null, "note": ""}, {"id": "t6c", "name": "KH-Rudern 8/Seite + 10 Face Pulls", "scheme": "E3MOM 15 Min", "sets": 5, "reps": "8 + 10", "inc": 1.25, "typ": "w", "p1": null, "note": ""}, {"id": "t6d", "name": "Rudern 30 s an / 30 s aus", "scheme": "10 Min", "sets": 1, "reps": "Kalorien", "inc": 0, "typ": "c", "p1": {"name": "Ski-Erg oder EchoBike 30/30", "note": "Knie-Version (Knorpelschaden/Meniskus): s. Tag 2.", "inc": 0}, "note": ""}]}, {"day": 7, "title": "Tag 7 – Bankdrücken", "dur": "60 Min + 30 Min Warm-up/Umbau", "ex": [{"id": "t7a", "name": "Bankdrücken", "scheme": "E3MOM 18 Min", "sets": 6, "reps": "5", "inc": 1, "typ": "w", "p1": null, "note": ""}, {"id": "t7b", "name": "KH-Bankdrücken", "scheme": "E2MOM 10 Min", "sets": 5, "reps": "8", "inc": 1.25, "typ": "w", "p1": null, "note": ""}, {"id": "t7c", "name": "KB Shrugs (4 s halten) + Lateral Raises", "scheme": "E3MOM 12 Min", "sets": 4, "reps": "8 + 10", "inc": 2, "typ": "w", "p1": null, "note": ""}, {"id": "t7d", "name": "3 Runden: 40 m KB-Overhead-Walk, 5 Wall Walks, 10 Dragon Flags", "scheme": "3 Runden", "sets": 3, "reps": "—", "inc": 1, "typ": "w", "p1": null, "note": "Gewicht = je KB beim Walk"}]}, {"day": 8, "title": "Tag 8 – Kreuzheben & Hinge", "dur": "60 Min + 30 Min Warm-up/Umbau", "ex": [{"id": "t8a", "name": "Kreuzheben", "scheme": "E3MOM 21 Min", "sets": 7, "reps": "5", "inc": 2, "typ": "w", "p1": null, "note": ""}, {"id": "t8b", "name": "Jefferson Squat", "scheme": "E2MOM 12 Min", "sets": 6, "reps": "5–8", "inc": 1, "typ": "w", "p1": {"name": "Rumänisches Kreuzheben (RDL)", "note": "Knie-Version (Knorpelschaden/Meniskus): Jefferson Squat = tiefe asymmetrische Kniebeuge → gegen Hüft-Variante getauscht.", "inc": 2}, "note": ""}, {"id": "t8c", "name": "Banded Good Mornings", "scheme": "50 Wdh", "sets": 1, "reps": "50", "inc": 0, "typ": "b", "p1": null, "note": ""}, {"id": "t8d", "name": "EMOM: 30 Air Squats + max. KB-Kreuzheben 2×32 kg bis 30 Wdh", "scheme": "EMOM bis fertig", "sets": 1, "reps": "Minuten", "inc": 0, "typ": "r", "p1": {"name": "EMOM: 15 Box Squats (hoher Kasten) + max. KB-Kreuzheben bis 30 Wdh", "note": "Knie-Version (Knorpelschaden/Meniskus): Air Squats durch Box Squats im schmerzfreien Bereich ersetzt.", "inc": 0}, "note": ""}]}], "knee": {"title": "Knie-Block (vor jedem Krafttraining, ca. 10 Min, nach dem Aufwärmen)", "note": "Ziel: Oberschenkel-, Po- und Wadenmuskulatur kräftigen, ohne tiefe Beugung unter Last. Vorläufig – bitte mit Operateur/Physio abstimmen. Regel: Schmerz im Training max. 2–3 von 10, am nächsten Morgen nicht schlechter als vorher, keine Schwellung.", "ex": [["Spanish Squat isometrisch (Band hinter den Knien, nur bis ca. 60°)", "3 × 30–45 s"], ["Terminal Knee Extension mit Band", "2 × 15 pro Seite"], ["Seitliche Band-Walks / Hüftabduktion liegend", "2 × 12 pro Seite"], ["Glute Bridge (beidbeinig → einbeinig)", "2 × 12"], ["Wadenheben einbeinig", "2 × 12 pro Seite"], ["Beinheben gestreckt (Straight Leg Raise)", "2 × 12 pro Seite"]]}, "cardio": [{"id": "c1", "title": "Ausdauer A – Intervalle 4×4", "dur": "ca. 40 Min", "why": "Laut Helgerud et al. (2007) steigert 4×4 Min bei 90–95 % HFmax die maximale Sauerstoffaufnahme stärker als moderates Dauertraining.", "blocks": ["10 Min locker einfahren: Rad oder EchoBike (60–70 % HFmax)", "4 × 4 Min hart (85–95 % HFmax – nur noch Wortfetzen möglich), dazwischen 3 Min locker (ca. 70 %)", "Geräte rotieren: 1) Ski-Erg 2) EchoBike 3) Ski-Erg 4) Rad", "5 Min ausfahren", "Einstieg Woche 1–2: 3 × 4 Min, ab Woche 3: 4 × 4 Min"], "devices": ["Ski-Erg", "EchoBike", "Rad"]}, {"id": "c2", "title": "Ausdauer B – Grundlage Gerätemix", "dur": "45–60 Min", "why": "Ruhiges Grundlagentraining (Zone 2) für Fettstoffwechsel und Erholung; zusammen mit A erfüllt es die WHO-Empfehlung von 150–300 Min moderater bzw. 75–150 Min intensiver Aktivität pro Woche.", "blocks": ["Durchgehend 60–70 % HFmax (in ganzen Sätzen sprechen können)", "4 Blöcke je 10–12 Min, 1 Min Wechsel:", "1) Laufband GEHEN mit 6–10 % Steigung, 5–6 km/h (kein Laufen)", "2) Rad  3) Ski-Erg  4) EchoBike locker", "Steigerung: alle 2 Wochen +1 Min pro Block bis max. 15 Min"], "devices": ["Laufband (Gehen)", "Rad", "Ski-Erg", "EchoBike"]}, {"id": "c3", "title": "Ausdauer A2 – Kurze Intervalle 30/30 (Alternative zu A)", "dur": "ca. 35 Min", "why": "Abwechslung zu 4×4; kurze harte Intervalle mit gleicher Pause.", "blocks": ["10 Min locker Rad", "2 Serien × 8 × (30 s hart / 30 s locker) auf EchoBike bzw. Ski-Erg, 4 Min locker zwischen den Serien", "5 Min ausfahren"], "devices": ["EchoBike", "Ski-Erg", "Rad"]}], "swim": {"id": "s1", "title": "Schwimmen", "dur": "ca. 45 Min", "why": "Gelenkschonendes Ausdauertraining. Kraul-Beinschlag (Wechselschlag) statt Brust-Beinschlag – der Brust-Beinschlag dreht und belastet das Knie.", "blocks": ["200 m locker einschwimmen (Kraul oder Rücken)", "4 × 50 m Technik (z. B. Abschlag-Kraul), 20 s Pause", "Hauptteil: 8 × 100 m Kraul ruhig-zügig, 20 s Pause (bei Bedarf Pullbuoy)", "100 m ausschwimmen", "Steigerung: alle 2 Wochen +1 × 100 m bis 12 × 100 m", "Becken wechselt? Meter zählen: 25-m-Becken = 4 Bahnen pro 100 m, 50-m-Becken = 2 Bahnen. Distanz in Metern eintragen."], "devices": []}}</script>
+<script>
+{
+const P=JSON.parse(document.getElementById('planData').textContent);
+const T=JSON.parse(document.getElementById('trData').textContent);
+const KEY='mpapp-v1';
+const NAMES={p1:'Master Maschienchen',p2:'Hoppikaloppi'};
+const WD=['So','Mo','Di','Mi','Do','Fr','Sa'],WDL=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
+const MON=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+const P1START='2027-01-01',SHIFT0='2027-01-04';
+const shiftTxt=s=>{const dw=pd(s).getDay();if(s<SHIFT0)return'freier Tag – flexibel';if(dw===0||dw===6)return'Wochenende – flexibel';return isoWeek(s)%2===0?'gerade KW → Training 09:00–11:30':'ungerade KW → Training 18:00–21:00'};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const add=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return iso(d)};
+const fmt=s=>{const d=pd(s);return WD[d.getDay()]+', '+d.getDate()+'. '+MON[d.getMonth()]};
+const isoWeek=s=>{const d=pd(s);const t=new Date(d.getFullYear(),d.getMonth(),d.getDate());const day=(t.getDay()+6)%7;t.setDate(t.getDate()-day+3);const f=new Date(t.getFullYear(),0,4);return 1+Math.round(((t-f)/864e5-3+((f.getDay()+6)%7))/7)};
+const monday=s=>{const d=pd(s);return add(s,-((d.getDay()+6)%7))};
+const nf=(x,d=0)=>Number(x).toLocaleString('de-DE',{maximumFractionDigits:d,minimumFractionDigits:0});
+const today=iso(new Date());
+
+// ---------- state ----------
+let S;
+function blank(){return{meta:{person:null,name:'',adj:{p1:0,p2:0},sched:{},hfmax:null,u:0},days:{},checks:{}}}
+try{S=JSON.parse(localStorage.getItem(KEY))||blank()}catch(e){S=blank()}
+if(!S.meta)S=blank();S.checks=S.checks||{};S.meta.sched=S.meta.sched||{};S.meta.adj=S.meta.adj||{p1:0,p2:0};
+let dirty=new Set(),timer=null,dbRef=null,uid=null,syncMsg='Nur auf diesem Gerät gespeichert.';
+function save(docKey){
+ const now=Date.now();
+ if(docKey==='meta'){S.meta.u=now}else if(docKey==='checks'){S.checks.u=now}else{S.days[docKey].u=now}
+ try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+ dirty.add(docKey);clearTimeout(timer);timer=setTimeout(flush,1500);
+}
+async function flush(){
+ if(!dbRef||!uid)return;const keys=[...dirty];dirty.clear();
+ for(const k of keys){try{
+  const data=k==='meta'?S.meta:k==='checks'?S.checks:S.days[k];
+  await dbRef.collection('data/users/'+uid).doc(k==='meta'||k==='checks'?k:'d'+k).set(JSON.parse(JSON.stringify(data)));
+  syncMsg='Gesichert in deinem Claude-Konto (geräteübergreifend).';
+ }catch(e){syncMsg='Konto-Sicherung gerade nicht möglich – lokal gespeichert.'}}
+}
+async function initDb(){
+ try{
+  const db=await window.claude?.use?.('db');const user=await window.claude?.use?.('user');
+  if(!db||!user)return;const id=await user.id();if(!id)return;
+  const to=setTimeout(()=>{},10000);
+  const snap=await db.collection('data/users/'+id).get();clearTimeout(to);
+  let changed=false;
+  for(const d of snap.docs){const v=d.data();if(!v)continue;const k=d.id;
+   if(k==='meta'){if((v.u||0)>(S.meta.u||0)){S.meta=JSON.parse(JSON.stringify(v));changed=true}}
+   else if(k==='checks'){if((v.u||0)>(S.checks.u||0)){S.checks=JSON.parse(JSON.stringify(v));changed=true}}
+   else if(k[0]==='d'){const dk=k.slice(1);if(!S.days[dk]||(v.u||0)>(S.days[dk].u||0)){S.days[dk]=JSON.parse(JSON.stringify(v));changed=true}}}
+  dbRef=db;uid=id;syncMsg='Gesichert in deinem Claude-Konto (geräteübergreifend).';
+  // lokale neuere Daten hochladen
+  const remote=new Set(snap.docs.map(d=>d.id));
+  if(!remote.has('meta')&&S.meta.person)dirty.add('meta');
+  for(const k in S.days)if(!remote.has('d'+k))dirty.add(k);
+  if(dirty.size)flush();
+  if(changed){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}render()}
+ }catch(e){}
+}
+const day=d=>S.days[d]||(S.days[d]={});
+
+// ---------- plan helpers ----------
+const PD={};P.days.forEach(d=>PD[d.date]=d);
+const planEnd=P.days[P.days.length-1].date;
+const me=()=>S.meta.person;
+const R=k=>P.recipes[k];
+function weekOf(date){for(const w of P.weeks){if(date>=w.shop&&date<=w.to)return w}return null}
+function mealKcal(d,pk){const p=d.p[pk];const r=R(d.bf);
+ return{bf:r.kcal*p.bf,bfP:r.prot*p.bf,L:R(d.lunch).teilKcal*p.L,LP:R(d.lunch).teilProt*p.L,D:R(d.dinner).teilKcal*p.D,DP:R(d.dinner).teilProt*p.D,sh:P.shake.kcal*p.shakes,shP:P.shake.prot*p.shakes}}
+
+// ---------- training helpers ----------
+function sessionType(date,pk){
+ const dow=pd(date).getDay();
+ if(pk==='p2'){if(date<P.start)return null;
+  if([1,3,5].includes(dow))return'kraft';if([2,4,6].includes(dow))return'crossfit';
+  return (S.days[date]&&S.days[date].sun)||'sonntag'}
+ if(date<P1START)return null;
+ return S.meta.sched[date]||'offen';
+}
+function strengthIndex(date,pk){
+ let n=0;
+ if(pk==='p2'){let d=P.start;while(d<date){if([1,3,5].includes(pd(d).getDay()))n++;d=add(d,1)}}
+ else{for(const k of Object.keys(S.meta.sched).sort())if(k<date&&S.meta.sched[k]==='kraft')n++}
+ return n%T.str.length;
+}
+function cardioAIndex(date){let n=0;for(const k of Object.keys(S.meta.sched).sort())if(k<date&&S.meta.sched[k]==='ausdauerA')n++;return n%2?'c3':'c1'}
+const firstInt=s=>{const m=String(s).match(/\d+/);return m?+m[0]:0};
+function exFor(e,pk){if(pk==='p1'&&e.p1)return{...e,id:e.id+'k',name:e.p1.name,note:e.p1.note,inc:e.p1.inc,orig:e.name};return e}
+function lastLog(exId,before){
+ const ds=Object.keys(S.days).filter(k=>k<before&&S.days[k].ex&&S.days[k].ex[exId]&&S.days[k].ex[exId].some(s=>s&&s.w!==''&&s.w!=null)).sort();
+ if(!ds.length)return null;const k=ds[ds.length-1];return{date:k,sets:S.days[k].ex[exId]}}
+function suggestion(e,date){
+ const L=lastLog(e.id,date);if(!L)return{w:null,txt:'Erstes Mal: Startgewicht testen, sauber und schmerzfrei.'};
+ const sets=L.sets.filter(s=>s&&s.w!==''&&s.w!=null);const maxW=Math.max(...sets.map(s=>+s.w||0));
+ const tgt=firstInt(e.reps);const ok=e.typ==='w'&&tgt>0&&sets.length>=e.sets&&sets.every(s=>(+s.r||0)>=tgt);
+ const w=ok&&e.inc?maxW+e.inc:maxW;
+ return{w,txt:ok&&e.inc?`Letztes Mal (${fmt(L.date)}) alles geschafft mit ${nf(maxW,2)} kg → heute ${nf(w,2)} kg.`:`Letztes Mal (${fmt(L.date)}) ${nf(maxW,2)} kg – Gewicht halten, bis alle Sätze sauber klappen.`}
+}
+
+// ---------- weights ----------
+function weighIns(){return Object.keys(S.days).filter(k=>S.days[k].kg).sort().map(k=>({d:k,kg:+S.days[k].kg}))}
+function weekAvg(mon){const xs=weighIns().filter(x=>x.d>=mon&&x.d<=add(mon,6));return xs.length?xs.reduce((a,b)=>a+b.kg,0)/xs.length:null}
+function evaluation(sun){
+ const mon=monday(sun);const a=weekAvg(mon),b=weekAvg(add(mon,-7)),c=weekAvg(add(mon,-14));
+ if(a==null)return{txt:'Diese Woche noch keine Messung.'};
+ if(b==null)return{a,txt:'Erste Messwoche – Vergleich ab nächstem Sonntag.'};
+ const d=a-b;let rec='',tone='ok';
+ const two=c!=null?(a-c)/2:null;
+ if(d>0.15&&(two==null||two>0.05)){rec='Gewicht steigt. Wenn das auch nächste Woche so ist: −100 kcal.';tone='tom'}
+ else if(d>-0.1){rec=two!=null&&two>-0.1?'Zwei Wochen ohne Abnahme → Empfehlung: Ziel um 100 kcal senken.':'Kaum Veränderung – eine Woche abwarten (Wasser schwankt).';tone=two!=null&&two>-0.1?'tom':'ice'}
+ else if(d<-0.6){rec='Mehr als 0,6 kg/Woche – zu schnell für Muskelaufbau. Empfehlung: +100 kcal.';tone='tom'}
+ else rec='Im Zielkorridor (ca. 0,2–0,5 kg/Woche). Weiter so.';
+ return{a,b,d,txt:rec,tone}
+}
+
+// ---------- rendering ----------
+let cur=today<P.weeks[0].shop?P.weeks[0].shop:today,tab='heute';
+const V=document.getElementById('view');
+function render(){
+ if(!me()){renderSetup();return}
+ document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false'));
+ renderHeader();
+ ({heute:renderToday,einkauf:renderShop,prep:renderPrep,training:renderTraining,fort:renderFort})[tab]();
+}
+function renderHeader(){
+ const d=pd(cur);document.getElementById('dTitle').textContent=WDL[d.getDay()]+', '+d.getDate()+'. '+MON[d.getMonth()];
+ const kw=isoWeek(cur);let sub='KW '+kw+(cur===today?' · heute':'');
+ if(me()==='p1'&&cur>=P1START)sub+=' · '+shiftTxt(cur);
+ document.getElementById('dSub').textContent=sub;
+ const pdn=PD[cur];const rb=document.getElementById('ringBox');
+ if(!pdn||tab!=='heute'){rb.innerHTML='';return}
+ const pk=me(),p=pdn.p[pk],tgt=P.targets[pk]+(S.meta.adj[pk]||0),pct=Math.min(1,p.kcal/tgt),C=2*Math.PI*38;
+ rb.innerHTML=`<div class="ring"><svg viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="38" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="9"/><circle cx="46" cy="46" r="38" fill="none" stroke="#ff8a6e" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C*pct} ${C}" transform="rotate(-90 46 46)"/></svg>
+ <div><div class="k num">${nf(p.kcal)} kcal</div><div style="opacity:.85" class="small num">Ziel ${nf(tgt)} · ${p.prot} g Eiweiß · ${esc(NAMES[pk])}</div>${S.meta.adj[pk]?`<div class="tiny" style="opacity:.85">Korrektur aktiv: ${S.meta.adj[pk]>0?'+':''}${S.meta.adj[pk]} kcal (siehe Hinweis unten)</div>`:''}</div></div>`;
+}
+function renderSetup(){
+ document.getElementById('ringBox').innerHTML='';document.getElementById('dTitle').textContent='Willkommen';document.getElementById('dSub').textContent='Einmal einrichten';
+ V.innerHTML=`<div class="card"><h2>Wer bist du?</h2><p class="mute small">Jede Person richtet die App auf ihrem eigenen Handy ein. Essensplan, Einkauf und Vorkochen sind für beide gleich, Portionen und Training sind persönlich.</p>
+ <div class="row" style="margin-top:12px"><button class="pri" data-setp="p1">Master Maschienchen</button><button class="pri" data-setp="p2">Hoppikaloppi</button></div></div>`;
+}
+function bfLines(d,pk){const r=R(d.bf),f=d.p[pk].bf/r.base;return r.ing.map(([n,g])=>`${esc(n)} <span class="num">${nf(g*f)} g</span>`).join(' · ')}
+function renderToday(){
+ const pk=me(),d=PD[cur],w=weekOf(cur),dow=pd(cur).getDay();let h='';
+ // Aufgaben
+ const tasks=[];
+ for(const wk of P.weeks){
+  if(cur===wk.shop)tasks.push(['shop'+wk.w,`Einkaufen für ${fmt(wk.from_)} – ${fmt(wk.to)}`,'Liste im Tab „Einkauf“.']);
+  if(cur===wk.prep)tasks.push(['prep'+wk.w,'Vorkochen für die ganze Woche','Zeitplan und Portionen im Tab „Vorkochen“ (ca. 3,5–4 Std.).']);}
+ const nd=PD[add(cur,1)];
+ if(nd&&nd.frozen)tasks.push(['thaw'+cur,'Heute Abend: Boxen für morgen auftauen',`Mittag (${esc(R(nd.lunch).name)}) und Abend (${esc(R(nd.dinner).name)}) vom Gefrierfach in den Kühlschrank.`]);
+ if(pk==='p1'&&dow===0&&add(cur,1)>=add(P1START,-4)){const nm=add(cur,1);const planned=[0,1,2,3,4,5,6].some(i=>S.meta.sched[add(nm,i)]);if(!planned)tasks.push(['sch'+cur,'Training für nächste Woche planen','Unten an welchen Tagen Kraft, Ausdauer, Schwimmen.']);}
+ if(tasks.length)h+=`<div class="card"><h3>Heute zu tun</h3>${tasks.map(t=>`<label class="task"><input type="checkbox" data-chk="${t[0]}" ${S.checks[t[0]]?'checked':''}><span><b>${t[1]}</b><br><span class="small mute">${t[2]}</span></span></label>`).join('')}</div>`;
+ if(!d){
+  if(cur<P.start)h+=`<div class="card"><h3>Der Essensplan startet am ${fmt(P.start)}.</h3><p class="small mute">Samstag einkaufen, Sonntag vorkochen. Ab dem 14.12. siehst du hier jeden Tag deine Mahlzeiten.</p></div>`;
+  else h+=`<div class="card"><h3>Für diesen Tag gibt es noch keinen Essensplan.</h3><p class="small mute">Der aktuelle Plan läuft bis ${fmt(planEnd)}. Die nächsten Wochen folgen mit den neuen Rezepten.</p></div>`;
+ }
+ // Training
+ h+=trainingCard(cur,pk);
+ // Gewicht
+ {const mon=monday(cur),n=weighIns().filter(x=>x.d>=mon&&x.d<=add(mon,6)).length;h+=`<div class="card"><div class="row"><h3 class="sp">Gewicht <span class="chip ${n>=3?'ok':''}">${n}/3 diese Woche</span></h3><input type="number" inputmode="decimal" step="0.1" placeholder="kg" data-kg value="${esc(S.days[cur]?.kg||'')}" style="width:110px;text-align:right"></div><p class="tiny mute" style="margin:6px 0 0">3× pro Woche wiegen, immer unter gleichen Bedingungen. Auswertung jeden Sonntag.</p></div>`}
+ if(dow===0&&weighIns().length){const e=evaluation(cur);h+=`<div class="card"><h3>Sonntags-Auswertung</h3><p class="small">${e.a!=null?`Schnitt diese Woche: <b class="num">${nf(e.a,1)} kg</b>`:''}${e.d!=null?` · Veränderung <b class="num">${e.d>0?'+':''}${nf(e.d,2)} kg</b>`:''}</p><p class="small"><span class="chip ${e.tone||''}">Empfehlung</span> ${esc(e.txt)}</p></div>`}
+ if(d){
+  const m=mealKcal(d,pk),p=d.p[pk];
+  const adj=S.meta.adj[pk]||0;
+  if(adj)h+=`<div class="info"><b>Kalorien-Korrektur ${adj>0?'+':''}${adj} kcal:</b> ${adj<0?`pro Hauptmahlzeit ca. ${Math.round(-adj/2/3.6)} g weniger Reis/Quinoa (trocken) bzw. eine Gabel weniger aus der Box – oder den Shake auf ${adj<=-150?'Wasser':'halb Sojadrink/halb Wasser'} umstellen.`:`pro Hauptmahlzeit ca. ${Math.round(adj/2/3.6)} g mehr Reis/Quinoa (trocken) oder eine Banane extra.`}</div>`;
+  h+=`<h2 style="margin-top:18px">Mahlzeiten</h2>`;
+  h+=`<div class="lab fr"><div class="t"><h3><a href="#" data-rec="${d.bf}">Frühstück · ${esc(R(d.bf).name)}</a></h3><span class="num small">${nf(m.bf)} kcal · ${nf(m.bfP)} g</span></div><p class="small" style="margin:6px 0 0">Frisch zubereiten (${nf(p.bf,2)} Portion${p.bf!==1?'en':''}): ${bfLines(d,pk)}</p></div>`;
+  for(const[key,lab,k,kp]of[['lunch','Mittag',m.L,m.LP],['dinner','Abend',m.D,m.DP]]){
+   const rk=d[key],r=R(rk),t=key==='lunch'?p.L:p.D;
+   h+=`<div class="lab ${d.frozen?'fz':''}"><div class="t"><h3><a href="#" data-rec="${rk}">${lab} · ${esc(r.name)}</a></h3><span class="num small">${nf(k)} kcal · ${nf(kp)} g</span></div>
+   <div class="row small" style="margin-top:6px"><span class="chip ${d.frozen?'ice':'ok'}">${d.frozen?'Box aus Gefrierfach':'Box aus Kühlschrank'}</span><span>${nf(t,2)} Teile${r.side?` + ${nf(t*P.sideG)} g ${r.side==='reis'?'Reis':'Quinoa'} (trocken gewogen)`:''}</span></div></div>`;
+  }
+  h+=`<div class="lab"><div class="t"><h3>Shake${p.shakes>1?' ×'+p.shakes:''}</h3><span class="num small">${nf(m.sh)} kcal · ${nf(m.shP)} g</span></div><p class="small" style="margin:6px 0 0">${P.shake.ing} – am besten nach dem Training oder nachmittags.</p></div>`;
+  h+=`<p class="tiny mute">Kalorien und Eiweiß sind Schätzungen aus Nährwerttabellen (± 10–20 %). Die Sonntags-Auswertung am Gewicht ist der echte Maßstab.</p>`;
+ }
+ if(pk==='p1'&&(dow===0||cur>=add(P1START,-5)))h+=schedEditor(dow===0?add(cur,1):monday(cur));
+ V.innerHTML=h;
+}
+function trainingCard(date,pk){
+ const st=sessionType(date,pk);
+ if(st===null)return pk==='p1'?`<div class="card"><h3>Training</h3><p class="small mute">Dein Trainingsplan startet am ${fmt(P1START)}. Bis dahin: täglich Gassi zählt, Plan in Ruhe vorbereiten.</p></div>`:'';
+ const L=S.days[date]||{};let h=`<div class="card"><div class="row"><h3 class="sp">Training</h3>`;
+ if(st==='kraft'){const s=T.str[strengthIndex(date,pk)];h+=`<span class="chip tom">Kraft</span></div><p style="margin:6px 0 0"><b>${esc(s.title)}</b><br><span class="small mute">${esc(s.dur)}</span></p><button class="pri" data-open="kraft" style="margin-top:10px;width:100%">Einheit öffnen & Gewichte eintragen</button>`}
+ else if(st==='crossfit')h+=`<span class="chip">CrossFit (extern)</span></div>${simpleLog(date,[['dauer','Dauer (Min)'],['kcal','Kalorien gesamt (Tracker)']])}`;
+ else if(st==='sonntag'||st==='rest'||st==='cardio'){h+=`</div><div class="row" style="margin-top:8px"><button data-sun="rest" class="${st==='rest'?'pri':''}">Ruhetag</button><button data-sun="cardio" class="${st==='cardio'?'pri':''}">Cardio (extern)</button></div>${st==='cardio'?simpleLog(date,[['dauer','Dauer (Min)'],['dist','Distanz (km)'],['kcal','Kalorien gesamt (Tracker)']]):''}`}
+ else if(st==='ausdauerA'||st==='ausdauerB'){const c=T.cardio.find(x=>x.id===(st==='ausdauerB'?'c2':cardioAIndex(date)));h+=`<span class="chip ice">Ausdauer</span></div><p style="margin:6px 0 0"><b>${esc(c.title)}</b> <span class="small mute">${esc(c.dur)}</span></p><ul class="small">${c.blocks.map(b=>`<li>${esc(b)}</li>`).join('')}</ul>${cardioLog(date,c)}`}
+ else if(st==='schwimmen'){const c=T.swim;h+=`<span class="chip ice">Schwimmen</span></div><ul class="small">${c.blocks.map(b=>`<li>${esc(b)}</li>`).join('')}</ul>${simpleLog(date,[['dauer','Dauer (Min)'],['dist','Distanz (m)'],['kcal','Kalorien gesamt (Tracker)']])}`}
+ else if(st==='ruhe')h+=`<span class="chip">Ruhetag</span></div><p class="small mute">Erholung – Gassi-Runden zählen trotzdem.</p>`;
+ else h+=`</div><p class="small">Für diesen Tag ist noch nichts geplant. ${pd(date).getDay()===0?'':'Plane die Woche unten oder im Tab „Training“.'}</p>`;
+ return h+'</div>';
+}
+function simpleLog(date,fields){const L=(S.days[date]||{}).log||{};return `<div class="row" style="margin-top:8px">${fields.map(([k,l])=>`<label class="small" style="flex:1 1 130px">${l}<br><input type="number" inputmode="decimal" data-log="${k}" value="${esc(L[k]??'')}" style="width:100%"></label>`).join('')}</div>`}
+function cardioLog(date,c){const L=(S.days[date]||{}).log||{};let h='<table class="small" style="margin-top:8px"><tr><th>Gerät</th><th class="r">Min</th><th class="r">Distanz m</th><th class="r">kcal</th></tr>';
+ for(const dv of c.devices){const k=dv.replace(/\W/g,'');h+=`<tr><td>${esc(dv)}</td>${['m','d','k'].map(f=>`<td class="r"><input type="number" inputmode="decimal" data-log="${k}_${f}" value="${esc(L[k+'_'+f]??'')}" style="width:74px;text-align:right;padding:6px"></td>`).join('')}</tr>`}
+ return h+`</table>${simpleLog(date,[['dauer','Dauer gesamt (Min)'],['kcal','Kalorien gesamt (Tracker)'],['hf','Ø Puls (optional)']])}`}
+function schedEditor(mon){
+ const opts=[['','–'],['kraft','Kraft'],['ausdauerA','Ausdauer A (Intervalle)'],['ausdauerB','Ausdauer B (Grundlage)'],['schwimmen','Schwimmen'],['ruhe','Ruhetag']];
+ let cnt={kraft:0,ausdauerA:0,ausdauerB:0,schwimmen:0};const warn=[];
+ let h=`<div class="card"><h3>Trainingswoche ab ${fmt(mon)} planen</h3><p class="small mute">Ziel: 3× Kraft, 2× Ausdauer (A + B), 1× Schwimmen. Mo–Fr: ${esc(shiftTxt(add(mon,mon<SHIFT0?4:0)))}. Wochenende flexibel.</p><div class="plan7">`;
+ let prevK=false;
+ for(let i=0;i<7;i++){const dt=add(mon,i),v=S.meta.sched[dt]||'',dis=dt<P1START;
+  if(cnt[v]!=null)cnt[v]++;if(v==='kraft'&&prevK)warn.push(`Kraft an zwei Tagen hintereinander (${fmt(dt)}) – fürs Knie besser einen Tag Pause dazwischen.`);prevK=v==='kraft';
+  h+=`<span class="small">${fmt(dt)}${dis?' <span class="mute tiny">(vor Start)</span>':''}</span><select data-sched="${dt}" ${dis?'disabled':''}>${opts.map(([k,l])=>`<option value="${k}" ${k===v?'selected':''}>${l}</option>`).join('')}</select>`}
+ h+='</div>';
+ const miss=[];if(cnt.kraft!==3)miss.push(`Kraft ${cnt.kraft}/3`);if(cnt.ausdauerA+cnt.ausdauerB!==2)miss.push(`Ausdauer ${cnt.ausdauerA+cnt.ausdauerB}/2`);if(cnt.schwimmen!==1)miss.push(`Schwimmen ${cnt.schwimmen}/1`);
+ if(mon>=monday(P1START)&&mon<P1START)miss.length=0;
+ if(miss.length)h+=`<div class="info">Noch offen: ${miss.join(' · ')}</div>`;
+ warn.forEach(x=>h+=`<div class="warn">${esc(x)}</div>`);
+ return h+'</div>';
+}
+function kraftSheet(date){
+ const pk=me(),s=T.str[strengthIndex(date,pk)],L=day(date);
+ let h=`<div class="row"><h2 class="sp">${esc(s.title)}</h2><button data-close>Schließen</button></div><p class="small mute">${fmt(date)} · ${esc(s.dur)}</p>`;
+ if(pk==='p1')h+=`<details class="card" open><summary>${esc(T.knee.title)}</summary><p class="small">${esc(T.knee.note)}</p><ul class="small">${T.knee.ex.map(([n,d])=>`<li>${esc(n)} – <b>${esc(d)}</b></li>`).join('')}</ul></details>`;
+ for(const e0 of s.ex){const e=exFor(e0,pk),sg=suggestion(e,date),sets=(L.ex&&L.ex[e.id])||[];
+  h+=`<div class="ex"><b>${esc(e.name)}</b>${e.orig?`<div class="tiny mute">statt: ${esc(e.orig)}</div>`:''}<div class="small mute">${esc(e.scheme)} · ${e.sets} × ${esc(e.reps)}${e.inc?` · Steigerung +${nf(e.inc,2)} kg`:''}</div>${e.note?`<div class="tiny" style="margin-top:4px">${esc(e.note)}</div>`:''}
+  ${e.typ==='b'||e.typ==='r'&&e.sets===1?'':`<div class="small sug" style="margin-top:4px">${esc(sg.txt)}</div>`}`;
+  if(e.typ==='b')h+=`<input data-exnote="${e.id}" placeholder="Band/Notiz" value="${esc(L.exn?.[e.id]||'')}" style="width:100%;margin-top:6px">`;
+  else{h+=`<div class="sets"><span class="tiny mute">Satz</span><span class="tiny mute">${e.typ==='c'?'Kalorien':e.typ==='r'?'—':'kg'}</span><span class="tiny mute">${e.typ==='t'?'Sek.':e.typ==='c'?'Meter':'Wdh'}</span><span></span>`;
+   for(let i=0;i<e.sets;i++){const st=sets[i]||{};h+=`<span class="small">${i+1}</span><input type="number" inputmode="decimal" step="0.25" data-ex="${e.id}" data-i="${i}" data-f="w" value="${esc(st.w??'')}" placeholder="${sg.w!=null&&e.typ!=='c'?nf(sg.w,2):''}" ${e.typ==='r'?'disabled':''}><input type="number" inputmode="numeric" data-ex="${e.id}" data-i="${i}" data-f="r" value="${esc(st.r??'')}" placeholder="${esc(firstInt(e.reps)||'')}"><button data-fill="${e.id}" data-i="${i}" data-w="${sg.w??''}" data-r="${firstInt(e.reps)}" title="Wie geplant geschafft" style="min-height:40px;padding:4px 10px">✓</button>`}
+   h+='</div>'}
+  h+='</div>'}
+ h+=`<div class="card"><b>Gesamt</b>${simpleLog(date,[['dauer','Dauer (Min)'],['kcal','Kalorien gesamt (Tracker)']])}<input data-lognote placeholder="Notiz (z. B. Knie ok? Schmerz 0–10)" value="${esc(L.note||'')}" style="width:100%;margin-top:8px"></div>`;
+ return h;
+}
+function recSheet(rk){const r=R(rk);
+ return `<div class="row"><h2 class="sp">${esc(r.name)}</h2><button data-close>Schließen</button></div><p class="small mute">How Not To Die Kochbuch, ${esc(r.page)} · Basis ${r.base} Portionen · pro Portion ca. ${r.kcal} kcal, ${r.prot} g Eiweiß${r.side?` (+ Beilage ${P.sideG} g ${r.side==='reis'?'Reis':'Quinoa'} trocken pro Teil)`:''}</p>
+ <div class="info"><b>Angepasst:</b> ${esc(r.note)}</div><h3>Zutaten für ${r.base} Portionen</h3><ul class="small">${r.ing.map(([n,g])=>`<li>${esc(n)} <span class="num">${nf(g)} g</span></li>`).join('')}</ul><p class="tiny mute">Gewürze/Kräuter laut Buchseite. Brühe = salzfreie Gemüsebrühe.</p><h3>Ablauf (Kurzfassung – Details im Buch)</h3><ol class="small">${r.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>`}
+function weekPick(){return P.weeks.map(w=>`<button data-wk="${w.w}" class="${(curWeek===w.w)?'pri':''}">Woche ${w.w+1} · ${fmt(w.from_)}</button>`).join('')}
+let curWeek=(weekOf(cur)||P.weeks[0]).w;
+function renderShop(){
+ const w=P.weeks[curWeek];let h=`<div class="row" style="margin-top:14px">${weekPick()}</div><div class="card"><h2>Einkauf ${fmt(w.shop)}</h2><p class="small mute">Für ${fmt(w.from_)} – ${fmt(w.to)}, beide Personen inkl. Frühstück und Shakes. Mengen leicht aufgerundet auf Packungen.</p></div>`;
+ const order=['Obst & Gemüse','Kühlregal','Tiefkühl','Konserven & Gläser','Trockenware','Gewürze & Vorrat'];
+ for(const c of order){const l=w.shopping[c];if(!l)continue;h+=`<div class="card"><h3>${c}</h3>${l.map((x,i)=>{const k='s'+w.w+c+i;return`<label class="task"><input type="checkbox" data-chk="${esc(k)}" ${S.checks[k]?'checked':''}><span>${esc(x.item)}<br><span class="small mute num">${esc(x.qty)}</span></span></label>`}).join('')}</div>`}
+ if(w.w===0){h+=`<div class="card"><h3>Einmalig für die Grundrezepte (So 13.12.)</h3>${P.basics.map(b=>`<p class="small" style="margin:8px 0 2px"><b>${esc(b.name)}</b> (${esc(b.page)})${b.make>1?' – doppelte Menge':''}</p><p class="small mute" style="margin:0">${b.shop.map(([n,q])=>esc(n)+' '+esc(q)).join(' · ')}</p>`).join('')}</div>
+  <div class="card"><h3>Vorrat prüfen</h3><p class="small">${P.spices.map(esc).join(' · ')}</p><p class="small mute">${esc(P.bought)}</p><p class="small"><b>Dazu:</b> ca. 30 Meal-Prep-Boxen pro Woche (16 davon gefriergeeignet), Gefrierbeutel, Silikon-Eiswürfelform, Etiketten/Stift.</p></div>`}
+ V.innerHTML=h;
+}
+function renderPrep(){
+ const w=P.weeks[curWeek];const ws=S.checks['wt'+w.w]||{};
+ let h=`<div class="row" style="margin-top:14px">${weekPick()}</div><div class="card"><h2>Vorkochen ${fmt(w.prep)}</h2><p class="small mute">Für ${fmt(w.from_)} – ${fmt(w.to)}. Mo–Mi in den Kühlschrank, Do–So einfrieren (Gekochtes hält gekühlt nur ca. 3–4 Tage). Warmes zügig abkühlen und binnen 2 Std. kalt stellen – besonders Reis.</p></div>`;
+ const steps=w.w===0?[
+  'Datteln für Dattelsirup einweichen (1 Std.). Zitronen/Limetten schälen, pürieren, in Eiswürfelform einfrieren.',
+  'Pikante Gewürzmischung (doppelt) mahlen, Nuss-Parmesan mixen, Umami-Soße (doppelt) kochen – Hälfte als Eiswürfel einfrieren.',
+  `Reis aufsetzen: ${nf(w.side['Naturreis']||0)} g trocken (2 Töpfe).`,
+  'Alles Gemüse schneiden. Extra für Woche 2 mitschneiden und flach einfrieren: 330 g rote Zwiebeln, 70 g Knoblauch (fein gehackt).',
+  'Drei-Bohnen-Chili aufsetzen (50 Min. köcheln) und parallel Curry (30 Min.).',
+  'Bolognese-Soße kochen, Pasta al dente kochen und getrennt halten.',
+  'Tempeh dämpfen, Pak-Choi-Pfanne fertigstellen.',
+  'Abkühlen, Töpfe wiegen (unten eintragen), Boxen füllen und beschriften. Do–So ab ins Gefrierfach. Dattelsirup mixen.']:[
+  'Spalterbsen 1 Std. in kochendem Wasser einweichen (zuerst!).',
+  `Quinoa (${nf(w.side['Quinoa']||0)} g) und Reis (${nf(w.side['Naturreis']||0)} g) trocken abwiegen und kochen.`,
+  'Gemüse für Lasagne in Scheiben schneiden, rösten; gefrorene Zwiebeln/Knoblauch aus Woche 1 verwenden.',
+  'Dal kochen (45–60 Min.), parallel Sojaschnetzel Louisiana.',
+  'Lasagne schichten und backen (30–40 Min.).',
+  'Soba kochen, kalt abschrecken, mit Soße, Gemüse, Edamame und Tofu mischen.',
+  'Abkühlen, wiegen, portionieren, beschriften. Lasagne und Dal (Do–So) einfrieren.'];
+ h+=`<div class="card"><h3>Zeitplan</h3>${steps.map((s,i)=>`<label class="task"><input type="checkbox" data-wt="${w.w}" data-i="${i}" ${ws[i]?'checked':''}><span class="small">${esc(s)}</span></label>`).join('')}</div>`;
+ if(w.w===0)h+=`<div class="card"><h3>Grundrezepte (reichen für 2+ Wochen)</h3>${P.basics.map(b=>`<p class="small" style="margin:8px 0 0"><b>${esc(b.name)}</b> · ${esc(b.page)} · ${esc(b.yield_)}</p><p class="small mute" style="margin:0">${esc(b.how)}</p>`).join('')}</div>`;
+ for(const ds of w.dishes){const r=R(ds.key);
+  h+=`<div class="card"><div class="row"><h3 class="sp"><a href="#" data-rec="${ds.key}">${esc(r.name)}</a></h3><span class="chip ${r.store==='gefroren'?'ice':r.store==='kühl'?'ok':''}">${r.store==='gefroren'?'Do–So · einfrieren':r.store==='kühl'?'Mo–Mi · Kühlschrank':'Kühlschrank + Gefrier'}</span></div>
+  <p class="small mute">${nf(ds.mult,2)} × Rezept = ${nf(ds.teile,2)} Teile (1 Teil = 1 Buchportion)</p><details><summary>Zutaten (skaliert)</summary><ul class="small">${ds.ing.map(([n,g])=>`<li>${esc(n)} <span class="num">${nf(g)} g</span></li>`).join('')}</ul><p class="tiny mute">+ Gewürze laut Buch × ${nf(ds.mult,2)}</p></details>
+  ${portionTable(w,ds.key)}</div>`}
+ for(const[side,g]of Object.entries(w.side)){const sk=side==='Quinoa'?'quinoa':'reis';h+=`<div class="card"><h3>${esc(side)} (${nf(g)} g trocken)</h3>${portionTable(w,'__'+sk)}</div>`}
+ V.innerHTML=h;
+}
+function portionTable(w,key){
+ const isSide=key.startsWith('__'),sk=key.slice(2);
+ const bx=w.boxes.filter(b=>isSide?b.side===sk:b.dish===key);
+ const total=bx.reduce((a,b)=>a+(isSide?b.sideG:b.teile),0);
+ const comps=key==='bolo'?[['bolo_s','Soße'],['bolo_p','Pasta gekocht']]:[[key,isSide?'gekocht':'Gericht']];
+ let h=comps.map(([ck,cl])=>`<label class="small row" style="margin-top:8px"><span class="sp">Gewicht ${cl} gesamt (g, ohne Topf)</span><input type="number" inputmode="numeric" data-pot="${w.w}:${ck}" value="${esc((S.checks.pot||{})[w.w+':'+ck]||'')}" style="width:120px;text-align:right"></label>`).join('');
+ h+=`<table class="small" style="margin-top:6px"><tr><th>Box</th><th class="r">${isSide?'g trocken':'Teile'}</th>${comps.map(c=>`<th class="r">${c[1]} g</th>`).join('')}</tr>`;
+ for(const b of bx){const share=(isSide?b.sideG:b.teile)/total;
+  h+=`<tr><td>${fmt(b.date).replace(/\.\s\w+$/,'.')} ${b.meal==='lunch'?'Mittag':'Abend'} · ${b.p==='p1'?'Master Maschienchen':'Hoppikaloppi'} ${b.frozen?'<span class="chip ice">❄</span>':''}</td><td class="r num">${nf(isSide?b.sideG:b.teile,2)}</td>${comps.map(([ck])=>{const pot=+((S.checks.pot||{})[w.w+':'+ck]||0);return`<td class="r num">${pot?nf(pot*share):'–'}</td>`}).join('')}</tr>`}
+ return h+'</table>';
+}
+function renderTraining(){
+ const pk=me();let h='';
+ if(pk==='p1'){
+  h+=`<div class="card"><h2>Dein Training</h2><p class="small">3× Kraft (8 Einheiten im Wechsel, knieschonende Varianten), 2× Ausdauer, 1× Schwimmen. Start ${fmt(P1START)}.</p><div class="warn"><b>Knie (Knorpelschaden Grad 4 + Meniskus, OP 01/2026):</b> Die Knie-Varianten sind vorsichtige Vorschläge, keine Freigabe. Bitte mit Operateur/Physio abklären, welche Beugewinkel und Lasten erlaubt sind – vor allem für Box Squat und Beinpresse. Kein Laufen, keine Sprünge, kein Brust-Beinschlag.</div></div>`;
+  h+=schedEditor(monday(cur<P1START?P1START:cur));
+  h+=`<div class="card"><h3>${esc(T.knee.title)}</h3><p class="small">${esc(T.knee.note)}</p><ul class="small">${T.knee.ex.map(([n,d])=>`<li>${esc(n)} – <b>${esc(d)}</b></li>`).join('')}</ul></div>`;
+  for(const c of [...T.cardio,T.swim])h+=`<details class="card"><summary>${esc(c.title)} · ${esc(c.dur)}</summary><p class="small mute">${esc(c.why)}</p><ul class="small">${c.blocks.map(b=>`<li>${esc(b)}</li>`).join('')}</ul></details>`;
+  h+=`<div class="card"><label class="small row"><span class="sp">Maximalpuls (angegeben: 170)</span><input type="number" data-hf value="${esc(S.meta.hfmax||170)}" placeholder="–" style="width:100px"></label><p class="small mute">${(()=>{const m=+S.meta.hfmax||170;if(!m)return'Ohne Maximalpuls keine Pulsbereiche – nach Gefühl: Grundlage = in ganzen Sätzen sprechen, Intervalle = nur Wortfetzen.';return`Zone 2 (60–70 %): ${Math.round(m*.6)}–${Math.round(m*.7)} · Intervalle (85–95 %): ${Math.round(m*.85)}–${Math.round(m*.95)} Schläge/Min`})()}</p></div>`;
+ }else h+=`<div class="card"><h2>Dein Training</h2><p class="small">Mo/Mi/Fr Kraft (8 Einheiten im Wechsel), Di/Do/Sa CrossFit (extern), So Ruhetag oder Cardio. Start ${fmt(P.start)}.</p></div>`;
+ // Gewichtsübersicht
+ h+=`<div class="card"><h3>Gewichte & nächste Vorschläge</h3><table class="small"><tr><th>Übung</th><th class="r">zuletzt</th><th class="r">nächstes</th></tr>`;
+ for(const s of T.str)for(const e0 of s.ex){const e=exFor(e0,pk);if(e.typ!=='w'&&e.typ!=='t')continue;const L=lastLog(e.id,'9999');const sg=suggestion(e,'9999');
+  h+=`<tr><td>${esc(e.name)} <span class="tiny mute">T${s.day}</span></td><td class="r num">${L?nf(Math.max(...L.sets.filter(x=>x&&x.w!=='').map(x=>+x.w||0)),2)+' kg':'–'}</td><td class="r num sug">${sg.w!=null?nf(sg.w,2)+' kg':'–'}</td></tr>`}
+ h+='</table></div>';
+ h+=`<div class="card"><h3>Die 8 Kraft-Einheiten</h3>${T.str.map(s=>`<details><summary>${esc(s.title)}</summary><ul class="small">${s.ex.map(e0=>{const e=exFor(e0,pk);return`<li>${esc(e.name)} – ${esc(e.scheme)}, ${e.sets}×${esc(e.reps)}${e.orig?` <span class="tiny mute">(statt ${esc(e.orig)})</span>`:''}</li>`}).join('')}</ul></details>`).join('')}</div>`;
+ V.innerHTML=h;
+}
+function renderFort(){
+ const pk=me(),xs=weighIns();let h=`<div class="card"><h2>Gewicht</h2><div class="row" style="margin-top:8px"><input type="date" id="wd" value="${cur}" style="flex:1"><input type="number" inputmode="decimal" step="0.1" id="wk" placeholder="kg" style="width:110px;text-align:right"><button class="pri" id="wadd">Speichern</button></div>
+ <div class="fig" id="wfig" style="margin-top:12px"><svg id="wsvg"></svg></div>${xs.length?'':'<p class="small mute">Noch keine Werte. 3× pro Woche wiegen.</p>'}</div>`;
+ // Wochen
+ const weeks=[...new Set(xs.map(x=>monday(x.d)))].sort().reverse();
+ if(weeks.length){h+=`<div class="card"><h3>Sonntags-Auswertungen</h3><table class="small"><tr><th>Woche</th><th class="r">Schnitt</th><th class="r">Δ</th></tr>`;
+  for(const m of weeks){const a=weekAvg(m),b=weekAvg(add(m,-7));h+=`<tr><td>KW ${isoWeek(m)}</td><td class="r num">${nf(a,1)} kg</td><td class="r num">${b!=null?(a-b>0?'+':'')+nf(a-b,2):'–'}</td></tr>`}
+  const e=evaluation(add(weeks[0],6));h+=`</table><p class="small"><span class="chip ${e.tone||''}">Empfehlung</span> ${esc(e.txt)}</p></div>`}
+ const adj=S.meta.adj[pk]||0;
+ h+=`<div class="card"><h3>Kalorienziel anpassen</h3><p class="small mute">Grundziel ${nf(P.targets[pk])} kcal (Formel-Schätzung, ca. 250 kcal unter Bedarf). Nur nach der Sonntags-Auswertung ändern, maximal ±100 pro Woche.</p><div class="row"><button data-adj="-100">−100</button><b class="num" style="min-width:90px;text-align:center">${adj>0?'+':''}${adj} kcal</b><button data-adj="100">+100</button><button data-adj="0">Zurücksetzen</button></div></div>`;
+ h+=`<div class="card"><h3>Einstellungen & Sicherung</h3><p class="small">Angemeldet als: <b>${esc(NAMES[pk])}</b></p><p class="small mute">${esc(syncMsg)}</p>
+ <div class="row"><button id="exp">Sicherung kopieren</button><button id="imp">Sicherung einfügen</button><button id="sw">Person wechseln</button></div><textarea id="bk" rows="4" style="width:100%;margin-top:8px;display:none" placeholder="Sicherungstext hier einfügen"></textarea><button id="impgo" style="display:none;margin-top:6px">Wiederherstellen</button></div>`;
+ V.innerHTML=h;drawW();
+}
+function drawW(){const s=document.getElementById('wsvg');if(!s)return;const xs=weighIns();if(xs.length<2){s.innerHTML='';return}
+ const W=s.clientWidth,H=s.clientHeight,pad=34;const t0=pd(xs[0].d)-0,t1=pd(xs[xs.length-1].d)-0||t0+1;const lo=Math.min(...xs.map(x=>x.kg))-0.5,hi=Math.max(...xs.map(x=>x.kg))+0.5;
+ const X=d=>pad+(pd(d)-t0)/(t1-t0||1)*(W-pad-10),Y=k=>10+(hi-k)/(hi-lo)*(H-34);
+ let g=`<line x1="${pad}" x2="${W-10}" y1="${H-24}" y2="${H-24}" stroke="var(--line)"/>`;
+ for(const k of[lo+0.5,(lo+hi)/2,hi-0.5])g+=`<text x="2" y="${Y(k)+4}" font-size="12" fill="var(--mute)">${nf(k,1)}</text>`;
+ g+=`<polyline fill="none" stroke="var(--green)" stroke-width="2.5" points="${xs.map(x=>X(x.d)+','+Y(x.kg)).join(' ')}"/>`+xs.map(x=>`<circle cx="${X(x.d)}" cy="${Y(x.kg)}" r="3.5" fill="var(--tom)"/>`).join('');
+ g+=`<text x="${pad}" y="${H-6}" font-size="12" fill="var(--mute)">${fmt(xs[0].d)}</text><text x="${W-10}" y="${H-6}" font-size="12" text-anchor="end" fill="var(--mute)">${fmt(xs[xs.length-1].d)}</text>`;
+ s.innerHTML=g}
+const wro=new ResizeObserver(()=>drawW());wro.observe(document.body);
+
+// ---------- events ----------
+const M=document.getElementById('modal'),SH=document.getElementById('sheet');
+function openSheet(html){SH.innerHTML=html;M.classList.add('on')}
+M.addEventListener('click',e=>{if(e.target===M||e.target.closest('[data-close]')){M.classList.remove('on');render()}});
+document.getElementById('prev').onclick=()=>{cur=add(cur,-1);curWeek=(weekOf(cur)||P.weeks[curWeek]).w;render()};
+document.getElementById('next').onclick=()=>{cur=add(cur,1);curWeek=(weekOf(cur)||P.weeks[curWeek]).w;render()};
+document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.tab;render();scrollTo(0,0)});
+document.addEventListener('click',e=>{const t=e.target;
+ const sp=t.closest('[data-setp]');if(sp){S.meta.person=sp.dataset.setp;S.meta.name=NAMES[S.meta.person];save('meta');render();return}
+ const rc=t.closest('[data-rec]');if(rc){e.preventDefault();openSheet(recSheet(rc.dataset.rec));return}
+ if(t.closest('[data-open=kraft]')){openSheet(kraftSheet(cur));return}
+ const sn=t.closest('[data-sun]');if(sn){day(cur).sun=sn.dataset.sun;save(cur);render();return}
+ const wk=t.closest('[data-wk]');if(wk){curWeek=+wk.dataset.wk;render();return}
+ const aj=t.closest('[data-adj]');if(aj){const v=+aj.dataset.adj,pk=me();S.meta.adj[pk]=v===0?0:Math.max(-400,Math.min(400,(S.meta.adj[pk]||0)+v));save('meta');render();return}
+ const fl=t.closest('[data-fill]');if(fl){const L=day(cur);L.ex=L.ex||{};const a=L.ex[fl.dataset.fill]=L.ex[fl.dataset.fill]||[];const i=+fl.dataset.i;a[i]=a[i]||{};if(a[i].w==null||a[i].w==='')a[i].w=fl.dataset.w;if(a[i].r==null||a[i].r==='')a[i].r=fl.dataset.r;save(cur);SH.innerHTML=kraftSheet(cur);return}
+ if(t.id==='wadd'){const d=document.getElementById('wd').value,k=document.getElementById('wk').value;if(d&&k){day(d).kg=k;save(d);render()}return}
+ if(t.id==='exp'){const txt=JSON.stringify(S);const ta=document.getElementById('bk');ta.style.display='block';ta.value=txt;navigator.clipboard?.writeText(txt).then(()=>{t.textContent='Kopiert ✓'}).catch(()=>{t.textContent='Text unten markieren & kopieren'});return}
+ if(t.id==='imp'){document.getElementById('bk').style.display='block';document.getElementById('impgo').style.display='inline-block';return}
+ if(t.id==='impgo'){try{const v=JSON.parse(document.getElementById('bk').value);if(v&&v.meta&&v.days){S=v;S.meta.u=Date.now();save('meta');for(const k in S.days)save(k);save('checks');render()}}catch(err){t.textContent='Ungültiger Text'}return}
+ if(t.id==='sw'){S.meta.person=null;save('meta');render();return}
+});
+document.addEventListener('change',e=>{const t=e.target;
+ if(t.dataset.chk){S.checks[t.dataset.chk]=t.checked;save('checks');return}
+ if(t.dataset.wt!=null){const k='wt'+t.dataset.wt;S.checks[k]=S.checks[k]||{};S.checks[k][t.dataset.i]=t.checked;save('checks');return}
+ if(t.dataset.sched){if(t.value)S.meta.sched[t.dataset.sched]=t.value;else delete S.meta.sched[t.dataset.sched];save('meta');render();return}
+});
+document.addEventListener('input',e=>{const t=e.target;
+ if(t.dataset.kg!=null){day(cur).kg=t.value;save(cur);return}
+ if(t.dataset.ex){const L=day(cur);L.ex=L.ex||{};const a=L.ex[t.dataset.ex]=L.ex[t.dataset.ex]||[];const i=+t.dataset.i;a[i]=a[i]||{};a[i][t.dataset.f]=t.value;save(cur);return}
+ if(t.dataset.exnote){const L=day(cur);L.exn=L.exn||{};L.exn[t.dataset.exnote]=t.value;save(cur);return}
+ if(t.dataset.log){const L=day(cur);L.log=L.log||{};L.log[t.dataset.log]=t.value;save(cur);return}
+ if(t.dataset.lognote!=null){day(cur).note=t.value;save(cur);return}
+ if(t.dataset.pot){S.checks.pot=S.checks.pot||{};S.checks.pot[t.dataset.pot]=t.value;save('checks');clearTimeout(t._t);t._t=setTimeout(()=>{const y=scrollY;render();scrollTo(0,y)},700);return}
+ if(t.dataset.hf!=null){S.meta.hfmax=t.value;save('meta');return}
+ if(t.dataset.name!=null){S.meta.name=t.value;save('meta');return}
+});
+render();initDb();
+}
+</script>
+<script>
+if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+</script>
+</body>
+</html>
