@@ -510,7 +510,7 @@ function renderTraining(){
 function renderFort(){
  const pk=me(),xs=weighIns();let h=`<div class="card"><h2>Gewicht</h2><div class="row" style="margin-top:8px"><input type="date" id="wd" value="${cur}" style="flex:1"><input type="number" inputmode="decimal" step="0.1" id="wk" placeholder="kg" style="width:110px;text-align:right"><button class="pri" id="wadd">Speichern</button></div>
  <div class="fig" id="wfig" style="margin-top:12px"><svg id="wsvg"></svg></div>${xs.length?'':'<p class="small mute">Noch keine Werte. 3× pro Woche wiegen.</p>'}</div>`;
- h+=`<div class="card"><h3>Avatar</h3><div class="row"><div style="width:64px;height:64px">${AVA_SVG}</div><label class="small sp"><input type="checkbox" id="voice" ${S.meta.voice===false?'':'checked'}> Sprüche vorlesen (Handy-Stimme)</label><button id="avatest">Test</button></div><p class="tiny mute">Beim Öffnen der App bleibt der Ton evtl. stumm, bis du einmal etwas antippst (Browser-Regel). Lautstärke = Medienlautstärke des Handys.</p></div>`;
+ h+=`<div class="card"><h3>Avatar</h3><div class="row"><div style="width:64px;height:64px">${AVA_SVG}</div><label class="small sp"><input type="checkbox" id="voice" ${S.meta.voice===false?'':'checked'}> Sprüche vorlesen (Handy-Stimme)</label><button id="avatest">Test</button></div><p class="small" id="voiceinfo"></p><p class="tiny mute">Beim Öffnen der App bleibt der Ton evtl. stumm, bis du einmal etwas antippst (Browser-Regel). Lautstärke = Medienlautstärke des Handys.</p></div>`;
  // Wochen
  const weeks=[...new Set(xs.map(x=>monday(x.d)))].sort().reverse();
  if(weeks.length){h+=`<div class="card"><h3>Sonntags-Auswertungen</h3><table class="small"><tr><th>Woche</th><th class="r">Schnitt</th><th class="r">Δ</th></tr>`;
@@ -603,7 +603,7 @@ document.addEventListener('click',e=>{const t=e.target;
  const dn=t.closest('[data-done]');if(dn){const d=dn.dataset.done,L=day(d);L.done=!L.done;save(d);if(M.classList.contains('on'))SH.innerHTML=kraftSheet(d);else render();if(L.done)avaSay('done');return}
  if(t.closest('#ava')){document.getElementById('ava').classList.remove('on');speechSynthesis?.cancel?.();return}
  if(t.closest('#avaMini')){if(me())avaSay(Math.random()<.5?'tip':p1Kind(today));return}
- if(t.id==='avatest'){avaSay(p1Kind(today));return}
+ if(t.id==='avatest'){avaSay(p1Kind(today));const o=document.getElementById('voiceinfo');if(o){const ok=!!window.speechSynthesis;const vs=ok?speechSynthesis.getVoices():[];const de=vs.filter(v=>(v.lang||'').toLowerCase().startsWith('de'));o.textContent=!ok?'Dieses Handy/dieser Browser kann nicht vorlesen.':S.meta.voice===false?'Vorlesen ist ausgeschaltet (Haken oben).':vs.length===0?'Keine Stimmen gefunden: In den Android-Einstellungen „Text-in-Sprache“ prüfen (Google-Sprachdienste, Sprache Deutsch).':de.length===0?'Keine deutsche Stimme installiert ('+vs.length+' andere). In „Text-in-Sprache“ Deutsch herunterladen.':'Deutsche Stimme gefunden: '+de[0].name+'. Kein Ton? Medienlautstärke hochdrehen.'}return}
 });
 document.addEventListener('change',e=>{const t=e.target;
  if(t.id==='voice'){S.meta.voice=t.checked;save('meta');return}
