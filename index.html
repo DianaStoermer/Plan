@@ -38,6 +38,15 @@ button.pri{background:var(--green);color:light-dark(#fff,#0e1512);border-color:t
 .chip.ice{color:var(--ice)}.chip.tom{color:var(--tom)}.chip.ok{color:var(--ok)}
 .num{font-variant-numeric:tabular-nums;white-space:nowrap}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#ava{position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:60;display:none;align-items:flex-end;gap:10px;max-width:520px;margin:0 auto}
+#ava.on{display:flex;animation:avaIn .35s ease-out}
+@keyframes avaIn{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
+#ava .face{flex:0 0 64px;width:64px;height:64px;border-radius:50%;border:3px solid #fff;box-shadow:0 4px 14px rgba(0,0,0,.25);background:#2f6b52 center/cover;display:flex;align-items:center;justify-content:center;font-size:30px}
+#ava .bub{background:#fff;color:#1b2a22;border-radius:16px 16px 16px 4px;padding:12px 14px;box-shadow:0 6px 20px rgba(0,0,0,.22);font-weight:600;line-height:1.35}
+#ava .bub small{display:block;font-weight:400;opacity:.6;margin-top:4px}
+.done{width:100%;margin-top:10px}
+.btn{min-height:44px;display:inline-flex;align-items:center;border-radius:12px;padding:8px 14px;font-weight:600;background:var(--green);color:light-dark(#fff,#0e1512);cursor:pointer}
+.done.ok{background:#e6f2ec;color:#1d4a37}
 </style>
 </head>
 <body>
@@ -214,6 +223,27 @@ function evaluation(sun){
  return{a,b,d,txt:rec,tone}
 }
 
+// ---------- avatar ----------
+const AKEY='mpapp-avatar';
+const SAY={
+ train:['Moin Diggi, heute ist dein Tag – los geht\'s!','Moin {n}! Heute wird geballert. Ab ins Training!','Na {n}, das Eisen ruft. Ich glaub an dich!','Moin! Kurz warm machen, dann zeigst du dem Training, wer der Chef ist.','Heute ist Trainingstag, Diggi. Keine Ausreden, nur Gains.','Moin {n}! Einer gegen alle Sätze – und du gewinnst.','Los Diggi, heute holst du dir die nächste Stufe!','Heute nicht verhandeln, einfach machen. Du packst das!','Moin Diggi! Egal was heute ansteht – du rockst das.','Moin {n}! Heute wird geliefert, nicht lamentiert.'],
+ rest:['Moin Diggi! Heute ist Ruhetag – Muskeln wachsen beim Chillen.','Moin {n}! Heute nix ballern, nur gut essen und erholen.','Ruhetag, {n}. Morgen wird wieder geliefert.','Moin Diggi! Heute zählt: genug Eiweiß, genug Schlaf, gute Laune.'],
+ hi:['Moin Diggi, heute ist dein Tag!','Moin {n}! Schön, dass du da bist.','Moin Diggi! Plan checken, Box auftauen, läuft.'],
+ done:['Stark, Diggi! Training erledigt – ich bin stolz auf dich!','Boom! Einheit durch. {n} läuft!','Geliefert! Jetzt Shake und Füße hoch.','Das war\'s! Mega gemacht, {n}.','Wieder ein Haken mehr. So sieht Durchziehen aus!','Diggi, du Tier! Training im Kasten.','Sauber! Die Muskeln sagen Danke.','Erledigt! Morgen bist du noch ein Stück stärker.']
+};
+const SHORT={p1:'Maschienchen',p2:'Hoppikaloppi'};
+function avaImg(){try{return localStorage.getItem(AKEY)}catch(e){return null}}
+let avaT=null;
+function avaSay(kind){
+ if(!me())return;const el=document.getElementById('ava');if(!el)return;
+ const l=SAY[kind],txt=l[Math.floor(Math.random()*l.length)].replace('{n}',SHORT[me()]),img=avaImg();
+ el.innerHTML=`<div class="face" style="${img?`background-image:url(${img})`:''}">${img?'':'🙂'}</div><div class="bub">${esc(txt)}<small>Tippen zum Schließen${img?'':' · Foto unter „Fortschritt“ einstellen'}</small></div>`;
+ el.classList.add('on');clearTimeout(avaT);avaT=setTimeout(()=>el.classList.remove('on'),7000);
+}
+function p1Kind(date){if(!me())return'hi';const st=sessionType(date,me());if(!st)return'hi';return['ruhe','rest','sonntag'].includes(st)?'rest':['kraft','crossfit','cardio','schwimmen','hyrox'].includes(st)?'train':'hi'}
+function doneBtn(date){const ok=(S.days[date]||{}).done;return `<button class="done ${ok?'ok':'pri'}" data-done="${date}">${ok?'Training geschafft ✓':'Training geschafft'}</button>`}
+function avaFile(f){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const z=256,c=document.createElement('canvas');c.width=c.height=z;const k=Math.min(im.width,im.height),x=(im.width-k)/2,y=(im.height-k)/2;c.getContext('2d').drawImage(im,x,y,k,k,0,0,z,z);try{localStorage.setItem(AKEY,c.toDataURL('image/jpeg',.85))}catch(e){}render();avaSay(p1Kind(today))};im.src=r.result};r.readAsDataURL(f)}
+
 // ---------- rendering ----------
 let cur=today<P.weeks[0].shop?P.weeks[0].shop:today,tab='heute';
 const V=document.getElementById('view');
@@ -289,7 +319,7 @@ function trainingCard(date,pk){
  else if(st==='schwimmen'){const c=T.swim;h+=`<span class="chip ice">Schwimmen</span></div><ul class="small">${c.blocks.map(b=>`<li>${esc(b)}</li>`).join('')}</ul>${simpleLog(date,[['dauer','Dauer (Min)'],['dist','Distanz (m)'],['kcal','Kalorien gesamt (Tracker)']])}`}
  else if(st==='ruhe')h+=`<span class="chip">Ruhetag</span></div><p class="small mute">Erholung – Gassi-Runden zählen trotzdem.</p>`;
  else h+=`</div><p class="small">Für diesen Tag ist noch nichts geplant. ${pd(date).getDay()===0?'':'Plane die Woche unten oder im Tab „Training“.'}</p>`;
- return h+'</div>';
+ return h+(['kraft','crossfit','cardio'].includes(st)?doneBtn(date):'')+'</div>';
 }
 function simpleLog(date,fields){const L=(S.days[date]||{}).log||{};return `<div class="row" style="margin-top:8px">${fields.map(([k,l])=>`<label class="small" style="flex:1 1 130px">${l}<br><input type="number" inputmode="decimal" data-log="${k}" value="${esc(L[k]??'')}" style="width:100%"></label>`).join('')}</div>`}
 function cardioLog(date,c){const L=(S.days[date]||{}).log||{};let h='<table class="small" style="margin-top:8px"><tr><th>Gerät</th><th class="r">Min</th><th class="r">Distanz m</th><th class="r">kcal</th></tr>';
@@ -322,7 +352,7 @@ function kraftSheet(date){
    for(let i=0;i<e.sets;i++){const st=sets[i]||{};h+=`<span class="small">${i+1}</span><input type="number" inputmode="decimal" step="0.25" data-ex="${e.id}" data-i="${i}" data-f="w" value="${esc(st.w??'')}" placeholder="${sg.w!=null&&e.typ!=='c'?nf(sg.w,2):''}" ${e.typ==='r'?'disabled':''}><input type="number" inputmode="numeric" data-ex="${e.id}" data-i="${i}" data-f="r" value="${esc(st.r??'')}" placeholder="${esc(firstInt(e.reps)||'')}"><button data-fill="${e.id}" data-i="${i}" data-w="${sg.w??''}" data-r="${firstInt(e.reps)}" title="Wie geplant geschafft" style="min-height:40px;padding:4px 10px">✓</button>`}
    h+='</div>'}
   h+='</div>'}
- h+=`<div class="card"><b>Gesamt</b>${simpleLog(date,[['dauer','Dauer (Min)'],['kcal','Kalorien gesamt (Tracker)']])}<input data-lognote placeholder="Notiz (z. B. Knie ok? Schmerz 0–10)" value="${esc(L.note||'')}" style="width:100%;margin-top:8px"></div>`;
+ h+=`<div class="card"><b>Gesamt</b>${simpleLog(date,[['dauer','Dauer (Min)'],['kcal','Kalorien gesamt (Tracker)']])}<input data-lognote placeholder="Notiz (z. B. Knie ok? Schmerz 0–10)" value="${esc(L.note||'')}" style="width:100%;margin-top:8px">${doneBtn(date)}</div>`;
  return h;
 }
 function recSheet(rk){const r=R(rk);
@@ -394,6 +424,7 @@ function renderTraining(){
 function renderFort(){
  const pk=me(),xs=weighIns();let h=`<div class="card"><h2>Gewicht</h2><div class="row" style="margin-top:8px"><input type="date" id="wd" value="${cur}" style="flex:1"><input type="number" inputmode="decimal" step="0.1" id="wk" placeholder="kg" style="width:110px;text-align:right"><button class="pri" id="wadd">Speichern</button></div>
  <div class="fig" id="wfig" style="margin-top:12px"><svg id="wsvg"></svg></div>${xs.length?'':'<p class="small mute">Noch keine Werte. 3× pro Woche wiegen.</p>'}</div>`;
+ {const img=avaImg();h+=`<div class="card"><h3>Avatar</h3><div class="row"><div style="width:56px;height:56px;border-radius:50%;background:#2f6b52 center/cover;${img?`background-image:url(${img})`:''};display:flex;align-items:center;justify-content:center;font-size:26px">${img?'':'🙂'}</div><label class="sp" style="min-width:0"><span class="btn" style="white-space:nowrap">Foto wählen</span><input type="file" accept="image/*" id="avafile" style="display:none"></label>${img?'<button id="avadel">Entfernen</button>':''}<button id="avatest">Test</button></div><p class="tiny mute">Das Foto bleibt nur auf diesem Handy. Es wird nicht hochgeladen und ist nicht im Backup.</p></div>`}
  // Wochen
  const weeks=[...new Set(xs.map(x=>monday(x.d)))].sort().reverse();
  if(weeks.length){h+=`<div class="card"><h3>Sonntags-Auswertungen</h3><table class="small"><tr><th>Woche</th><th class="r">Schnitt</th><th class="r">Δ</th></tr>`;
@@ -420,10 +451,10 @@ function vbtn(e){return `<a href="${esc(e.video)}" target="_blank" rel="noopener
 function cueList(e){return `<ul class="small" style="margin:6px 0">${e.cues.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`}
 function p1Card(date,st){
  let h=`<div class="card"><div class="row"><h3 class="sp">Training</h3>`;
- if(st==='kraft'){const s=TP1.str[p1Index(date,'kraft',3)];return h+`<span class="chip tom">Kraft ${s.key}</span></div><p style="margin:6px 0 0"><b>${esc(s.title)}</b><br><span class="small mute">ca. 90 Min: 10 Min Dehnen${s.jumps?', Sprünge':''}, Hauptteil, Rückwärtsgehen + 20 Min Laufen</span></p><button class="pri" data-open="kraft" style="margin-top:10px;width:100%">Einheit öffnen & Gewichte eintragen</button></div>`}
+ if(st==='kraft'){const s=TP1.str[p1Index(date,'kraft',3)];return h+`<span class="chip tom">Kraft ${s.key}</span></div><p style="margin:6px 0 0"><b>${esc(s.title)}</b><br><span class="small mute">ca. 90 Min: 10 Min Dehnen${s.jumps?', Sprünge':''}, Hauptteil, Rückwärtsgehen + 20 Min Laufen</span></p><button class="pri" data-open="kraft" style="margin-top:10px;width:100%">Einheit öffnen & Gewichte eintragen</button>${doneBtn(date)}</div>`}
  if(st==='hyrox'){const hn=p1Index(date,'hyrox',1e9),w=TP1.hyrox[hn%TP1.hyrox.length],stg=+(S.meta.abcStage||1);
-  return h+`<span class="chip ice">Hyrox / Freeletics</span></div><p class="small" style="margin:6px 0 2px"><b>Vorher: Lauf-ABC (10 Min)</b> – nach 3 Min Einlaufen jede Übung 2 × 20 m, Stufe ${stg}</p><ul class="small">${TP1.abc.map(a=>`<li>${esc(a[0])}: ${esc(stg===2?a[2]:a[1])}</li>`).join('')}</ul><p style="margin:8px 0 2px"><b>Workout ${hn+1}: ${esc(w.title)}</b> <span class="small mute">${esc(w.dur)}</span></p>${hn>=TP1.hyrox.length?'<div class="warn">Alle Workouts einmal gemacht – Wiederholung, bis neue Workouts nachgeliefert sind.</div>':''}<ul class="small">${w.blocks.map(b=>`<li>${esc(b)}</li>`).join('')}</ul>${simpleLog(date,[['zeit','Zeit (Min)'],['kcal','Kalorien gesamt (Tracker)']])}</div>`}
- if(st==='schwimmen'){const c=T.swim;return h+`<span class="chip ice">Schwimmen</span></div><p class="small" style="margin:6px 0 2px"><b>Vorher an Land (ca. 8 Min)</b></p><ul class="small">${(c.land||[]).map(b=>`<li>${esc(b)}</li>`).join('')}</ul><p class="small" style="margin:6px 0 2px"><b>Im Wasser</b></p><ul class="small">${c.blocks.map(b=>`<li>${esc(b)}</li>`).join('')}</ul>${simpleLog(date,[['dauer','Dauer (Min)'],['dist','Distanz (m)'],['kcal','Kalorien gesamt (Tracker)']])}</div>`}
+  return h+`<span class="chip ice">Hyrox / Freeletics</span></div><p class="small" style="margin:6px 0 2px"><b>Vorher: Lauf-ABC (10 Min)</b> – nach 3 Min Einlaufen jede Übung 2 × 20 m, Stufe ${stg}</p><ul class="small">${TP1.abc.map(a=>`<li>${esc(a[0])}: ${esc(stg===2?a[2]:a[1])}</li>`).join('')}</ul><p style="margin:8px 0 2px"><b>Workout ${hn+1}: ${esc(w.title)}</b> <span class="small mute">${esc(w.dur)}</span></p>${hn>=TP1.hyrox.length?'<div class="warn">Alle Workouts einmal gemacht – Wiederholung, bis neue Workouts nachgeliefert sind.</div>':''}<ul class="small">${w.blocks.map(b=>`<li>${esc(b)}</li>`).join('')}</ul>${simpleLog(date,[['zeit','Zeit (Min)'],['kcal','Kalorien gesamt (Tracker)']])}${doneBtn(date)}</div>`}
+ if(st==='schwimmen'){const c=T.swim;return h+`<span class="chip ice">Schwimmen</span></div><p class="small" style="margin:6px 0 2px"><b>Vorher an Land (ca. 8 Min)</b></p><ul class="small">${(c.land||[]).map(b=>`<li>${esc(b)}</li>`).join('')}</ul><p class="small" style="margin:6px 0 2px"><b>Im Wasser</b></p><ul class="small">${c.blocks.map(b=>`<li>${esc(b)}</li>`).join('')}</ul>${simpleLog(date,[['dauer','Dauer (Min)'],['dist','Distanz (m)'],['kcal','Kalorien gesamt (Tracker)']])}${doneBtn(date)}</div>`}
  if(st==='ruhe')return h+`<span class="chip">Ruhetag</span></div><p class="small mute">Erholung – Gassi-Runden zählen trotzdem.</p></div>`;
  return h+`</div><p class="small">Für diesen Tag ist noch nichts geplant. Plane die Woche unten oder im Tab „Training“.</p></div>`;
 }
@@ -444,7 +475,7 @@ function p1Sheet(date){
  if(s.jumps)h+=`<h3 style="margin-top:14px">2 · Sprünge – Stufe ${js}</h3>${exBlock(TP1.jumps[js],date,L)}`;
  h+=`<h3 style="margin-top:14px">${s.jumps?'3':'2'} · Hauptteil</h3>`+s.ex.map(e=>exBlock(e,date,L)).join('');
  h+=`<details class="card" open><summary>Abschluss</summary><ol class="small">${TP1.finish.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></details>`;
- h+=`<div class="card"><b>Gesamt</b>${simpleLog(date,[['dauer','Dauer (Min)'],['kcal','Kalorien gesamt (Tracker)'],['laufmin','Laufen (Min)'],['laufkm','Laufen (km)']])}<input data-lognote placeholder="Notiz (Knie? Schmerz 0–10)" value="${esc(L.note||'')}" style="width:100%;margin-top:8px"></div>`;
+ h+=`<div class="card"><b>Gesamt</b>${simpleLog(date,[['dauer','Dauer (Min)'],['kcal','Kalorien gesamt (Tracker)'],['laufmin','Laufen (Min)'],['laufkm','Laufen (km)']])}<input data-lognote placeholder="Notiz (Knie? Schmerz 0–10)" value="${esc(L.note||'')}" style="width:100%;margin-top:8px">${doneBtn(date)}</div>`;
  return h;
 }
 function p1TrainingTab(){
@@ -471,7 +502,7 @@ document.getElementById('prev').onclick=()=>{cur=add(cur,-1);curWeek=(weekOf(cur
 document.getElementById('next').onclick=()=>{cur=add(cur,1);curWeek=(weekOf(cur)||P.weeks[curWeek]).w;render()};
 document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.tab;render();scrollTo(0,0)});
 document.addEventListener('click',e=>{const t=e.target;
- const sp=t.closest('[data-setp]');if(sp){S.meta.person=sp.dataset.setp;S.meta.name=NAMES[S.meta.person];save('meta');render();return}
+ const sp=t.closest('[data-setp]');if(sp){S.meta.person=sp.dataset.setp;S.meta.name=NAMES[S.meta.person];save('meta');render();avaSay(p1Kind(today));return}
  const rc=t.closest('[data-rec]');if(rc){e.preventDefault();openSheet(recSheet(rc.dataset.rec));return}
  if(t.closest('[data-open=kraft]')){openSheet(kraftSheet(cur));return}
  const sn=t.closest('[data-sun]');if(sn){day(cur).sun=sn.dataset.sun;save(cur);render();return}
@@ -483,8 +514,13 @@ document.addEventListener('click',e=>{const t=e.target;
  if(t.id==='imp'){document.getElementById('bk').style.display='block';document.getElementById('impgo').style.display='inline-block';return}
  if(t.id==='impgo'){try{const v=JSON.parse(document.getElementById('bk').value);if(v&&v.meta&&v.days){S=v;S.meta.u=Date.now();save('meta');for(const k in S.days)save(k);save('checks');render()}}catch(err){t.textContent='Ungültiger Text'}return}
  if(t.id==='sw'){S.meta.person=null;save('meta');render();return}
+ const dn=t.closest('[data-done]');if(dn){const d=dn.dataset.done,L=day(d);L.done=!L.done;save(d);if(M.classList.contains('on'))SH.innerHTML=kraftSheet(d);else render();if(L.done)avaSay('done');return}
+ if(t.closest('#ava')){document.getElementById('ava').classList.remove('on');return}
+ if(t.id==='avadel'){try{localStorage.removeItem(AKEY)}catch(e){}render();return}
+ if(t.id==='avatest'){avaSay(p1Kind(today));return}
 });
 document.addEventListener('change',e=>{const t=e.target;
+ if(t.id==='avafile'&&t.files&&t.files[0]){avaFile(t.files[0]);return}
  if(t.dataset.chk){S.checks[t.dataset.chk]=t.checked;save('checks');return}
  if(t.dataset.wt!=null){const k='wt'+t.dataset.wt;S.checks[k]=S.checks[k]||{};S.checks[k][t.dataset.i]=t.checked;save('checks');return}
  if(t.dataset.meta){S.meta[t.dataset.meta]=t.value;save('meta');render();return}
@@ -501,6 +537,8 @@ document.addEventListener('input',e=>{const t=e.target;
  if(t.dataset.name!=null){S.meta.name=t.value;save('meta');return}
 });
 render();initDb();
+if(!document.getElementById('ava')){const a=document.createElement('div');a.id='ava';document.body.appendChild(a)}
+setTimeout(()=>avaSay(p1Kind(today)),600);
 }
 </script>
 <script>
